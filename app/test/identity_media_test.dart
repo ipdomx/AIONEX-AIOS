@@ -108,6 +108,8 @@ void main() {
       },
       picked: picked,
     );
+    // ignore: avoid_print
+    for (final w in tester.widgetList<Text>(find.byType(Text))) { if ((w.data ?? '').contains('24')) print('TEXT> ${w.data}'); }
     expect(find.text('2 of 5 runs in the last 24 hours'), findsOneWidget);
 
     await reveal(tester, find.byKey(const Key('identity-generate')));
