@@ -57,9 +57,17 @@ Future<ProviderContainer> start(
   return container;
 }
 
+/// Moves the form list itself (a drag can land on a multi-line field and scroll that instead).
 Future<void> reveal(WidgetTester tester, Finder finder) async {
   final list = find.descendant(of: find.byKey(const Key('identity-list')), matching: find.byType(Scrollable)).first;
-  await tester.scrollUntilVisible(finder, 150, scrollable: list);
+  final position = tester.state<ScrollableState>(list).position;
+  var offset = 0.0;
+  while (finder.evaluate().isEmpty && offset < position.maxScrollExtent) {
+    offset = (offset + 200).clamp(0, position.maxScrollExtent);
+    position.jumpTo(offset);
+    await tester.pump();
+  }
+  await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
 }
 
@@ -169,8 +177,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('identity-subject')), 'Ahmed');
     await tester.pumpAndSettle();
-    // ignore: avoid_print
-    print('DBG list=${find.byKey(const Key('identity-list')).evaluate().length} plan=${find.byKey(const Key('identity-plan')).evaluate().length} texts=${tester.widgetList<Text>(find.byType(Text)).map((t) => t.data).where((d) => d != null).take(12).toList()}');
     await reveal(tester, find.byKey(const Key('identity-generate')));
     expect(tester.widget<FilledButton>(find.byKey(const Key('identity-generate'))).onPressed, isNull);
 
