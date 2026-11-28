@@ -312,7 +312,7 @@ class _DataDeletionPageState extends ConsumerState<DataDeletionPage> {
   Future<void> _check() async {
     final l = AppLocalizations.of(context);
     final code = _code.text.trim();
-    if (!RegExp(r'^[A-Za-z0-9_-]{6,32}$').hasMatch(code)) {
+    if (!RegExp(r'^[A-Za-z0-9_-]{8,32}$').hasMatch(code)) {
       setState(() => _error = l.dataDeletion_status_invalid);
       return;
     }
