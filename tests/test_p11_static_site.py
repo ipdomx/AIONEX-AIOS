@@ -78,3 +78,8 @@ def test_files_are_readable_by_the_nginx_worker_even_with_a_strict_umask(tmp_pat
     for path in [tmp_path / "out", *(tmp_path / "out").rglob("*")]:
         mode = path.stat().st_mode & 0o777
         assert mode == (0o755 if path.is_dir() else 0o644), (path, oct(mode))
+
+
+def test_redirects_stay_relative_behind_the_tunnel() -> None:
+    conf = (Path(site.__file__).with_name("nginx-portal-static.conf")).read_text(encoding="utf-8")
+    assert "absolute_redirect off;" in conf
