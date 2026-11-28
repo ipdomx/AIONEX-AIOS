@@ -232,6 +232,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     : () => kIsWeb ? openWebsiteRegistration(context) : context.go('/login/register'),
                 child: Text('${l.auth_noAccount} ${l.auth_createAccount}'),
               ),
+              Wrap(alignment: WrapAlignment.center, children: [
+                TextButton(key: const Key('login-about'), onPressed: () => context.push('/info/about'), child: Text(l.nav_about)),
+                TextButton(key: const Key('login-terms'), onPressed: () => context.push('/info/terms'), child: Text(l.footer_terms)),
+                TextButton(key: const Key('login-privacy'), onPressed: () => context.push('/info/privacy'), child: Text(l.footer_privacy)),
+              ]),
               const SizedBox(height: 12),
               Text(
                 l.auth_securityNote,

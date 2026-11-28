@@ -16,6 +16,7 @@ import '../../features/conversations/conversation_page.dart';
 import '../../features/conversations/conversations_page.dart';
 import '../../features/home/dashboard_page.dart';
 import '../../features/home/home_shell.dart';
+import '../../features/info/info_pages.dart';
 import '../../features/notifications/notification_settings_page.dart';
 import '../../features/notifications/notifications.dart';
 import '../../features/profile/account_security_page.dart';
@@ -41,6 +42,8 @@ String? redirectFor(AsyncValue<SessionState> session, Uri uri) {
   final location = uri.path;
   // The emailed recovery link works whether or not someone is signed in.
   if (location == '/reset-password') return null;
+  // About, contact, terms, privacy and data deletion are public, as on the website.
+  if (location.startsWith('/info/')) return null;
   final onAuth = location == '/login' || location.startsWith('/login/');
   final from = _safeFrom(uri.queryParameters['from']);
   String withFrom(String target) {
@@ -77,6 +80,18 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) => redirectFor(ref.read(sessionProvider), state.uri),
     routes: [
       GoRoute(path: '/splash', builder: (context, state) => const SplashPage()),
+      GoRoute(path: '/info/about', builder: (context, state) => const AboutPage()),
+      GoRoute(path: '/info/contact', builder: (context, state) => const ContactPage()),
+      GoRoute(path: '/info/terms', builder: (context, state) => const LegalPage(kind: 'terms')),
+      GoRoute(path: '/info/privacy', builder: (context, state) => const LegalPage(kind: 'privacy')),
+      GoRoute(
+        path: '/info/data-deletion',
+        builder: (context, state) => DataDeletionPage(code: state.uri.queryParameters['code']),
+      ),
+      GoRoute(
+        path: '/info/license/:name',
+        builder: (context, state) => LicensePage(name: state.pathParameters['name']!),
+      ),
       GoRoute(
         path: '/login',
         builder: (context, state) => const SecureScreen(child: LoginPage()),

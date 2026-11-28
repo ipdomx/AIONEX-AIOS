@@ -257,6 +257,25 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   ),
                 ),
               ),
+              const SizedBox(height: 16),
+              Card(
+                key: const Key('profile-info'),
+                child: Column(children: [
+                  for (final (key, icon, label, path) in [
+                    ('about', Icons.info_outline, l.nav_about, '/info/about'),
+                    ('contact', Icons.support_agent, l.nav_contact, '/info/contact'),
+                    ('terms', Icons.gavel_outlined, l.footer_terms, '/info/terms'),
+                    ('privacy', Icons.privacy_tip_outlined, l.footer_privacy, '/info/privacy'),
+                  ])
+                    ListTile(
+                      key: Key('info-$key'),
+                      leading: Icon(icon),
+                      title: Text(label),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push(path),
+                    ),
+                ]),
+              ),
               const SizedBox(height: 24),
               OutlinedButton.icon(
                 key: const Key('sign-out'),

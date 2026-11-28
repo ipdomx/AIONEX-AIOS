@@ -416,13 +416,13 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                   ),
                   Wrap(spacing: 8, children: [
                     TextButton(
-                      onPressed: () => launchUrl(Uri.parse('https://ai.vip-e.net/${Localizations.localeOf(context).languageCode}/legal/terms'),
-                          mode: LaunchMode.externalApplication),
+                      key: const Key('register-terms'),
+                      onPressed: () => context.push('/info/terms'),
                       child: Text(l.register_terms),
                     ),
                     TextButton(
-                      onPressed: () => launchUrl(Uri.parse('https://ai.vip-e.net/${Localizations.localeOf(context).languageCode}/legal/privacy'),
-                          mode: LaunchMode.externalApplication),
+                      key: const Key('register-privacy'),
+                      onPressed: () => context.push('/info/privacy'),
                       child: Text(l.register_privacy),
                     ),
                   ]),
