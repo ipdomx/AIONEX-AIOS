@@ -155,9 +155,9 @@ def test_studio_and_academy_user_routes_reach_the_backend_narrowly() -> None:
     blocked = [
         # Runs the worker inside the request.
         "/api/v1/studio/generate",
-        # Identity media stays private except for the provider-input bridge.
-        "/api/v1/studio/identity-media/capabilities",
-        "/api/v1/studio/identity-media/executions",
+        # Identity media: only the user routes listed in the dedicated test below.
+        "/api/v1/studio/identity-media/owner/grants",
+        "/api/v1/studio/identity-media/executions/not-a-uuid",
         "/api/v1/studio/live-media/sessions",
         f"/api/v1/studio/assets/{uuid}/media-graphs",
         f"/api/v1/studio/assets/{uuid}/editable-source",
@@ -200,3 +200,26 @@ def test_store_purchase_user_routes_reach_the_backend_narrowly() -> None:
         assert route.fullmatch(path), path
     for path in blocked:
         assert not route.fullmatch(path), path
+
+
+def test_identity_media_user_routes_open_narrowly_with_a_dedicated_upload_block() -> None:
+    """P-09b: Business plan and the daily cap are enforced by the backend before any provider call."""
+    route = _public_portal_route()
+    uuid = "0f8b3c2e-1d4a-4b6c-9e7f-123456789abc"
+    for path in (
+        "/api/v1/studio/identity-media/capabilities",
+        "/api/v1/studio/identity-media/access-requests",
+        f"/api/v1/studio/identity-media/executions/{uuid}",
+        f"/api/v1/studio/identity-media/executions/{uuid}/download",
+    ):
+        assert route.fullmatch(path), path
+    for path in (
+        "/api/v1/studio/identity-media/owner/access",
+        f"/api/v1/studio/identity-media/executions/{uuid}/cancel",
+        "/api/v1/studio/live-media/sessions",
+    ):
+        assert not route.fullmatch(path), path
+    public = NGINX.split("# Public user portal origin.", 1)[0]
+    block = public.split("location = /api/v1/studio/identity-media/executions {", 1)[1].split("}", 1)[0]
+    assert "client_max_body_size 140m;" in block
+    assert "X-AIOS-Auth-Channel public" in block
