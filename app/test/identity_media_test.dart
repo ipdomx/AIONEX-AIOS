@@ -169,6 +169,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('identity-subject')), 'Ahmed');
     await tester.pumpAndSettle();
+    // ignore: avoid_print
+    print('DBG list=${find.byKey(const Key('identity-list')).evaluate().length} plan=${find.byKey(const Key('identity-plan')).evaluate().length} texts=${tester.widgetList<Text>(find.byType(Text)).map((t) => t.data).where((d) => d != null).take(12).toList()}');
     await reveal(tester, find.byKey(const Key('identity-generate')));
     expect(tester.widget<FilledButton>(find.byKey(const Key('identity-generate'))).onPressed, isNull);
 
