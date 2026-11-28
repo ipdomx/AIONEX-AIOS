@@ -91,7 +91,9 @@ class _IdentityMediaPageState extends ConsumerState<IdentityMediaPage> {
   String _operation = 'talking_head';
   String _basis = 'fictional_inspired';
   final _subject = TextEditingController(text: 'Original AIONEX persona');
-  late final _script = TextEditingController(text: AppLocalizations.of(context).identityMedia_defaultScript);
+  // Created with the localized default script once the context is ready (never in dispose).
+  final _script = TextEditingController();
+  bool _scriptSeeded = false;
   final _reason = TextEditingController();
   final _cost = TextEditingController(text: '5.00');
   final Map<String, UploadPart> _files = {};
@@ -102,6 +104,15 @@ class _IdentityMediaPageState extends ConsumerState<IdentityMediaPage> {
   bool _busy = false;
   String? _error;
   Timer? _poll;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_scriptSeeded) {
+      _scriptSeeded = true;
+      _script.text = AppLocalizations.of(context).identityMedia_defaultScript;
+    }
+  }
 
   @override
   void dispose() {
