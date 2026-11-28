@@ -66,5 +66,8 @@
   "remediationRetesting": "Wird erneut geprüft",
   "remediationFixed": "Behoben und geprüft",
   "studioStart": "Start",
-  "studioSectors": "Branchen"
+  "studioSectors": "Branchen",
+  "identityMediaPlan": "Gesichts- und Stimmmedien sind im Business-Tarif enthalten.",
+  "identityMediaLimitReached": "Ihre Organisation hat die heutigen Gesichts- und Stimmläufe aufgebraucht. Versuchen Sie es nach 24 Stunden erneut.",
+  "identityMediaUsage": "{used} von {limit} Läufen in den letzten 24 Stunden"
 }

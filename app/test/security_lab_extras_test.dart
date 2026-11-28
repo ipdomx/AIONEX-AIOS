@@ -117,6 +117,9 @@ void main() {
     container.read(routerProvider).go('/security-lab');
     await tester.pumpAndSettle();
 
+    // used / max, not the other way round (generated placeholders are alphabetical).
+    expect(find.textContaining('1 / 3'), findsOneWidget);
+    expect(find.textContaining('1 / 10'), findsOneWidget);
     await reveal(tester, find.byKey(const Key('security-tool-semgrep')));
     expect(find.textContaining('isolated clone only'), findsOneWidget);
     await reveal(tester, find.byKey(const Key('remediation-retest-r1')));

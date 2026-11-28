@@ -66,5 +66,8 @@
   "remediationRetesting": "Nouveau test en cours",
   "remediationFixed": "Corrigé et vérifié",
   "studioStart": "Démarrer",
-  "studioSectors": "Secteurs"
+  "studioSectors": "Secteurs",
+  "identityMediaPlan": "Les médias visage et voix sont inclus dans le forfait Business.",
+  "identityMediaLimitReached": "Votre organisation a utilisé les exécutions visage et voix du jour. Réessayez dans 24 heures.",
+  "identityMediaUsage": "{used} sur {limit} exécutions sur les dernières 24 heures"
 }
