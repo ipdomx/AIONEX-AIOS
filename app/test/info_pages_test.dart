@@ -65,6 +65,17 @@ Future<ProviderContainer> start(WidgetTester tester, {bool signedIn = false, boo
       '/auth/refresh' => signedIn ? jsonBody(200, grantJson()) : jsonBody(401, {'detail': 'no session'}),
       '/auth/me' => signedIn ? jsonBody(200, userJson()) : jsonBody(401, {'detail': 'no session'}),
       '/portal/published' => jsonBody(200, portal(aboutSections: aboutSections)),
+      '/settings' => jsonBody(200, {
+          'id': 'u1',
+          'email': 'ahmed@example.com',
+          'name': 'Ahmed',
+          'role': 'Free User',
+          'organization': {'id': 'o1', 'name': 'Personal', 'plan': 'Free'},
+          'permissions': <String>[],
+          'mfa': {'enabled': false, 'backup_codes_remaining': 0},
+          'passkeys': <Object>[],
+          'preferences': <String, Object>{},
+        }),
       '/social/meta/data-deletion/status' => request.uri.queryParameters['code'] == 'ABC123def'
           ? jsonBody(200, {
               'kind': 'deletion',
