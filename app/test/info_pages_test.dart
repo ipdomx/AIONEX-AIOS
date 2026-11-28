@@ -174,8 +174,8 @@ void main() {
         scrollable: find.byType(Scrollable).hitTestable().first);
     await tester.tap(find.byKey(const Key('info-contact')));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.byKey(const Key('contact-open-support')), 300,
-        scrollable: find.byType(Scrollable).hitTestable().first);
+    expect(find.byKey(const Key('contact-page')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('contact-open-support')));
     expect(find.byKey(const Key('contact-open-support')), findsOneWidget);
   });
 }
