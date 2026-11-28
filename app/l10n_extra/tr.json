@@ -66,5 +66,8 @@
   "remediationRetesting": "Yeniden test ediliyor",
   "remediationFixed": "Düzeltildi ve doğrulandı",
   "studioStart": "Başla",
-  "studioSectors": "Sektörler"
+  "studioSectors": "Sektörler",
+  "identityMediaPlan": "Yüz ve ses medyası Business planına dahildir.",
+  "identityMediaLimitReached": "Kuruluşunuz bugünkü yüz ve ses çalıştırmalarını kullandı. 24 saat sonra tekrar deneyin.",
+  "identityMediaUsage": "Son 24 saatte {limit} çalıştırmanın {used} tanesi"
 }

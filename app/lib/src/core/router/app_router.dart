@@ -26,6 +26,7 @@ import '../../features/realtime/realtime_page.dart';
 import '../../features/security_lab/security_lab_page.dart';
 import '../../features/social/social_inbox.dart';
 import '../../features/social/social_page.dart';
+import '../../features/studio/identity_media_page.dart';
 import '../../features/studio/studio_page.dart';
 import '../../features/support/support_pages.dart';
 import '../../features/three_d/three_d_page.dart';
@@ -116,7 +117,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                       GoRoute(path: 'settings', builder: (context, state) => const NotificationSettingsPage()),
                     ],
                   ),
-                  GoRoute(path: 'studio', builder: (context, state) => const StudioPage()),
+                  GoRoute(
+                    path: 'studio',
+                    builder: (context, state) => const StudioPage(),
+                    routes: [GoRoute(path: 'identity-media', builder: (context, state) => const IdentityMediaPage())],
+                  ),
                   GoRoute(path: 'academy', builder: (context, state) => const AcademyPage()),
                   GoRoute(
                     path: 'ads',

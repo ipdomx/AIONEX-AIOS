@@ -68,6 +68,14 @@ class StudioStartTab extends ConsumerWidget {
         // Room below the last item so the floating Create button never covers it.
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: [
+          FilledButton.tonalIcon(
+            key: const Key('studio-identity-media'),
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+            onPressed: () => context.go('/studio/identity-media'),
+            icon: const Icon(Icons.face_retouching_natural),
+            label: Text(l.studio_identityMediaLink),
+          ),
+          const SizedBox(height: 16),
           Text(l.studio_readinessTitle, style: theme.textTheme.titleMedium),
           Text(l.studio_readinessCopy, style: theme.textTheme.bodySmall),
           const SizedBox(height: 8),

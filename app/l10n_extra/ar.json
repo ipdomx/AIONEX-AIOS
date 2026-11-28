@@ -66,5 +66,8 @@
   "remediationRetesting": "بيتعاد فحصه",
   "remediationFixed": "اتصلح واتأكد",
   "studioStart": "ابدأ",
-  "studioSectors": "القطاعات"
+  "studioSectors": "القطاعات",
+  "identityMediaPlan": "الوجه والصوت متاح في باقة Business.",
+  "identityMediaLimitReached": "مؤسستك استخدمت عمليات الوجه والصوت بتاعة النهارده. جرّب تاني بعد 24 ساعة.",
+  "identityMediaUsage": "{used} من {limit} عملية في آخر 24 ساعة"
 }
