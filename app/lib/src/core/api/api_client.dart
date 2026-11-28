@@ -121,6 +121,32 @@ class ApiClient {
     return const {};
   }
 
+  /// A multipart form with several files (identity media: image, audio, video, consent).
+  /// The form is rebuilt for a replay after a token refresh; [files] maps field -> file.
+  Future<Map<String, Object?>> postMultipartFiles(
+    String path, {
+    required Map<String, String> fields,
+    required Map<String, UploadPart> files,
+  }) async {
+    FormData form() => FormData.fromMap({
+          ...fields,
+          for (final e in files.entries)
+            e.key: MultipartFile.fromBytes(
+              e.value.bytes,
+              filename: e.value.filename,
+              contentType: DioMediaType.parse(e.value.mediaType),
+            ),
+        });
+    final response = await _send(
+      _Call(path, 'POST', data: form, contentType: Headers.multipartFormDataContentType),
+      auth: true,
+      retry: true,
+    );
+    final data = response.data;
+    if (data is Map) return data.cast<String, Object?>();
+    return const {};
+  }
+
   /// A download from a short-lived signed link the API issued. The token in
   /// the link is the credential, so no bearer token is sent; only API links
   /// are followed.
@@ -271,4 +297,13 @@ String filenameFromDisposition(String? header, String fallback) {
     if (name != null && name.isNotEmpty && name != '.' && name != '..') return name;
   }
   return fallback;
+}
+
+
+/// One file in a multipart request.
+class UploadPart {
+  const UploadPart({required this.bytes, required this.filename, required this.mediaType});
+  final List<int> bytes;
+  final String filename;
+  final String mediaType;
 }

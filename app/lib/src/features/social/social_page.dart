@@ -454,7 +454,7 @@ class _ComposeTabState extends ConsumerState<_ComposeTab> {
           decoration: InputDecoration(labelText: l.socialPublishing_composer_caption, hintText: l.socialPublishing_composer_captionPlaceholder, alignLabelWithHint: true),
           onChanged: (_) => _changed(),
         ),
-        Text(l.socialPublishing_composer_counter(_caption.text.characters.length, 2200, tags, 30), style: theme.textTheme.bodySmall),
+        Text(l.socialPublishing_composer_counter(_caption.text.characters.length, 2200, 30, tags), style: theme.textTheme.bodySmall),
         if (_type == 'link') ...[
           const SizedBox(height: 8),
           TextField(

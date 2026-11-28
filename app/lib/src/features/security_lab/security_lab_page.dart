@@ -187,9 +187,10 @@ class _SecurityLabPageState extends ConsumerState<SecurityLabPage> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        // Generated placeholders are alphabetical: usageOf(max, used).
         Wrap(spacing: 8, runSpacing: 8, children: [
-          Chip(label: Text('${l.securityLab_verifiedTargets}: ${l.securityLab_usageOf(a.verifiedTargets, a.maxTargets)}')),
-          Chip(label: Text('${l.securityLab_scansThisMonth}: ${l.securityLab_usageOf(a.scansThisMonth, a.maxScansPerMonth)}')),
+          Chip(label: Text('${l.securityLab_verifiedTargets}: ${l.securityLab_usageOf(a.maxTargets, a.verifiedTargets)}')),
+          Chip(label: Text('${l.securityLab_scansThisMonth}: ${l.securityLab_usageOf(a.maxScansPerMonth, a.scansThisMonth)}')),
         ]),
         if (!a.granted) Notice(text: '${l.securityLab_pastReports}. ${l.securityLab_pastReportsCopy}'),
         if (_error != null) ...[
