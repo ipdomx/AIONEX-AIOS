@@ -64,5 +64,7 @@
   "remediationFinalized": "إعادة الفحص أكدت الإصلاح.",
   "remediationReadyToRetest": "جاهز لإعادة الفحص",
   "remediationRetesting": "بيتعاد فحصه",
-  "remediationFixed": "اتصلح واتأكد"
+  "remediationFixed": "اتصلح واتأكد",
+  "studioStart": "ابدأ",
+  "studioSectors": "القطاعات"
 }

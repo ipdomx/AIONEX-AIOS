@@ -64,5 +64,7 @@
   "remediationFinalized": "Le nouveau test a confirmé le correctif.",
   "remediationReadyToRetest": "Prêt à être retesté",
   "remediationRetesting": "Nouveau test en cours",
-  "remediationFixed": "Corrigé et vérifié"
+  "remediationFixed": "Corrigé et vérifié",
+  "studioStart": "Démarrer",
+  "studioSectors": "Secteurs"
 }

@@ -64,5 +64,7 @@
   "remediationFinalized": "Die erneute Prüfung hat die Behebung bestätigt.",
   "remediationReadyToRetest": "Bereit zur erneuten Prüfung",
   "remediationRetesting": "Wird erneut geprüft",
-  "remediationFixed": "Behoben und geprüft"
+  "remediationFixed": "Behoben und geprüft",
+  "studioStart": "Start",
+  "studioSectors": "Branchen"
 }

@@ -64,5 +64,7 @@
   "remediationFinalized": "Yeniden test düzeltmeyi doğruladı.",
   "remediationReadyToRetest": "Yeniden teste hazır",
   "remediationRetesting": "Yeniden test ediliyor",
-  "remediationFixed": "Düzeltildi ve doğrulandı"
+  "remediationFixed": "Düzeltildi ve doğrulandı",
+  "studioStart": "Başla",
+  "studioSectors": "Sektörler"
 }

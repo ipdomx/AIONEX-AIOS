@@ -64,5 +64,7 @@
   "remediationFinalized": "Fix confirmed by the retest.",
   "remediationReadyToRetest": "Ready to retest",
   "remediationRetesting": "Retesting",
-  "remediationFixed": "Fixed and verified"
+  "remediationFixed": "Fixed and verified",
+  "studioStart": "Start",
+  "studioSectors": "Sectors"
 }

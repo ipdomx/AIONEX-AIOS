@@ -64,5 +64,7 @@
   "remediationFinalized": "El nuevo análisis confirmó la corrección.",
   "remediationReadyToRetest": "Listo para volver a analizar",
   "remediationRetesting": "Volviendo a analizar",
-  "remediationFixed": "Corregido y verificado"
+  "remediationFixed": "Corregido y verificado",
+  "studioStart": "Inicio",
+  "studioSectors": "Sectores"
 }
