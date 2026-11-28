@@ -183,6 +183,10 @@ def build(output: Path, *, apple_association: Path | None = None) -> list[str]:
             raise SystemExit("The Apple association file still has the placeholder Team ID")
         json.loads(text)
         write(".well-known/apple-app-site-association", text)
+    # nginx workers are not root, and the server's umask is 077: make the site readable on purpose.
+    output.chmod(0o755)
+    for path in output.rglob("*"):
+        path.chmod(0o755 if path.is_dir() else 0o644)
     return written
 
 

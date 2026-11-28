@@ -65,3 +65,16 @@ def test_the_retirement_nginx_block_is_strict_and_not_active() -> None:
     assert "location = /.well-known/apple-app-site-association" in block
     live = (ROOT / "web-dashboard/docker/nginx.conf").read_text(encoding="utf-8")
     assert "/srv/aionex-static" not in live
+
+
+def test_files_are_readable_by_the_nginx_worker_even_with_a_strict_umask(tmp_path: Path) -> None:
+    import os
+
+    previous = os.umask(0o077)
+    try:
+        site.build(tmp_path / "out")
+    finally:
+        os.umask(previous)
+    for path in [tmp_path / "out", *(tmp_path / "out").rglob("*")]:
+        mode = path.stat().st_mode & 0o777
+        assert mode == (0o755 if path.is_dir() else 0o644), (path, oct(mode))
