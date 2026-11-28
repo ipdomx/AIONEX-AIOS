@@ -307,7 +307,8 @@ class _IdentityMediaPageState extends ConsumerState<IdentityMediaPage> {
           Chip(
             key: const Key('identity-usage'),
             avatar: const Icon(Icons.today_outlined, size: 18),
-            label: Text(l.app_identityMediaUsage(caps.usedToday, caps.dailyLimit)),
+            // Generated placeholders are alphabetical: (limit, used).
+            label: Text(l.app_identityMediaUsage(caps.dailyLimit, caps.usedToday)),
           ),
         if (limitReached) Notice(key: const Key('identity-limit'), text: l.app_identityMediaLimitReached),
         Notice(text: '${l.identityMedia_policyTitle}. ${l.identityMedia_policyCopy}'),
