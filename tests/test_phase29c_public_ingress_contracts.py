@@ -223,3 +223,21 @@ def test_identity_media_user_routes_open_narrowly_with_a_dedicated_upload_block(
     block = public.split("location = /api/v1/studio/identity-media/executions {", 1)[1].split("}", 1)[0]
     assert "client_max_body_size 140m;" in block
     assert "X-AIOS-Auth-Channel public" in block
+
+
+def test_store_server_notifications_have_their_own_post_only_location() -> None:
+    """P-07b: Apple/Google renewal and cancellation notices reach the backend, which checks their signatures."""
+    import re
+
+    conf = (ROOT / "web-dashboard/docker/nginx.conf").read_text(encoding="utf-8")
+    match = re.search(
+        r"location ~ \^/api/v1/billing/mobile-store/notifications/\(app-store\|google-play\)\$ \{(.*?)\n        \}",
+        conf,
+        re.S,
+    )
+    assert match, "store notification location missing"
+    body = match.group(1)
+    assert "limit_except POST" in body and "deny all;" in body
+    assert "limit_req zone=billing_webhook_per_ip" in body
+    assert 'proxy_set_header Cookie "";' in body
+    assert "client_max_body_size 1m;" in body
