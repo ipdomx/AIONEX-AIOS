@@ -228,13 +228,13 @@ class _OwnerBillingPageState extends ConsumerState<OwnerBillingPage> {
 
   /// An account's plan name: the backend sends it as text or as {lang: name}.
   static String _planLabel(Map<String, Object?> account, String lang) {
-    final names = account.map('plan_name');
+    final names = account.child('plan_name');
     if (names.isNotEmpty) return names.text(lang).isNotEmpty ? names.text(lang) : names.text('en');
     return account.text('plan_name').isEmpty ? account.text('plan') : account.text('plan_name');
   }
 
   static String _planName(Map<String, Object?> plan, String lang) {
-    final names = plan.map('name');
+    final names = plan.child('name');
     final name = names.text(lang).isNotEmpty ? names.text(lang) : names.text('en');
     return name.isEmpty ? plan.text('code') : name;
   }
@@ -353,12 +353,12 @@ class _OwnerBillingPageState extends ConsumerState<OwnerBillingPage> {
 
   Widget _summary(BuildContext context, Map<String, Object?> overview) {
     final l = AppLocalizations.of(context);
-    final s = overview.map('summary');
+    final s = overview.child('summary');
     final currency = s.text('mrr_currency');
     final tiles = <(String, String)>[
-      (l.app_ownerBillingGross, _byCurrency(s.map('gross_by_currency'), s.integer('gross_minor'), currency)),
-      (l.app_ownerBillingRefunded, _byCurrency(s.map('refunded_by_currency'), s.integer('refunded_minor'), currency)),
-      (l.app_ownerBillingMrr, _byCurrency(s.map('mrr_by_currency'), s.integer('mrr_minor'), currency)),
+      (l.app_ownerBillingGross, _byCurrency(s.child('gross_by_currency'), s.integer('gross_minor'), currency)),
+      (l.app_ownerBillingRefunded, _byCurrency(s.child('refunded_by_currency'), s.integer('refunded_minor'), currency)),
+      (l.app_ownerBillingMrr, _byCurrency(s.child('mrr_by_currency'), s.integer('mrr_minor'), currency)),
       (l.app_ownerBillingActiveSubs, '${s.integer('active_subscriptions')}'),
       (l.app_ownerBillingTrialing, '${s.integer('trialing_subscriptions')}'),
       (l.app_ownerBillingPastDue, '${s.integer('past_due_subscriptions')}'),
@@ -378,7 +378,7 @@ class _OwnerBillingPageState extends ConsumerState<OwnerBillingPage> {
   Widget _accounts(BuildContext context, Map<String, Object?> overview) {
     final l = AppLocalizations.of(context);
     final lang = Localizations.localeOf(context).languageCode;
-    final plans = overview.map('catalog').rows('plans');
+    final plans = overview.child('catalog').rows('plans');
     return _list([
       for (final account in overview.rows('accounts'))
         _row(
@@ -543,8 +543,8 @@ class _OwnerBillingPageState extends ConsumerState<OwnerBillingPage> {
 
   Widget _stores(BuildContext context, Map<String, Object?> overview) {
     final l = AppLocalizations.of(context);
-    final stores = overview.map('mobile_stores');
-    final readiness = stores.map('readiness');
+    final stores = overview.child('mobile_stores');
+    final readiness = stores.child('readiness');
     return _list(
       header: _addButton('billing-new-mapping', l.app_ownerBillingNewMapping,
           () => _newMapping(stores.rows('catalog_options'))),
@@ -615,7 +615,7 @@ class _OwnerBillingPageState extends ConsumerState<OwnerBillingPage> {
           '${run.text('provider')} · ${run.text('status')}',
           [
             _date(run.text('created_at')),
-            for (final e in run.map('summary').entries) '${e.key}: ${e.value}',
+            for (final e in run.child('summary').entries) '${e.key}: ${e.value}',
           ].join(' · '),
         ),
       _heading(context, l.app_ownerBillingWebhooks),
