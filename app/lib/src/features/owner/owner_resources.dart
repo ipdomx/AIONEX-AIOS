@@ -125,6 +125,9 @@ final ownerDomains = <OwnerDomain>[
   ]),
 ];
 
+/// Owner domains that open a dedicated screen instead of the generic list.
+const ownerDomainScreens = {'billing': '/owner/billing'};
+
 OwnerDomain? ownerDomainById(String id) => ownerDomains.where((d) => d.id == id).firstOrNull;
 
 /// One row of a collection. Domains return different shapes, so the screen shows

@@ -219,7 +219,7 @@ class OwnerHome extends StatelessWidget {
             leading: Icon(domain.icon),
             title: Text(domain.title(l)),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push('/owner/r/${domain.id}'),
+            onTap: () => context.push(ownerDomainScreens[domain.id] ?? '/owner/r/${domain.id}'),
           ),
       ],
     );
