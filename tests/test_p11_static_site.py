@@ -54,7 +54,10 @@ def test_android_links_use_the_release_key_and_apple_needs_a_real_team_id(tmp_pa
     links = json.loads((tmp_path / ".well-known/assetlinks.json").read_text(encoding="utf-8"))
     assert links[0]["target"]["package_name"] == "net.vipe.aionex"
     assert links[0]["target"]["sha256_cert_fingerprints"] == [RELEASE_SHA256]
-    assert not (tmp_path / ".well-known/apple-app-site-association").exists()
+    apple = json.loads((tmp_path / ".well-known/apple-app-site-association").read_text(encoding="utf-8"))
+    app_id = "5H3WDGA573.net.vipe.aionex"
+    assert apple["applinks"]["details"][0]["appIDs"] == [app_id]
+    assert apple["webcredentials"]["apps"] == [app_id]
     with pytest.raises(SystemExit):
         site.build(tmp_path, apple_association=ROOT / "deploy/mobile/well-known/apple-app-site-association.example")
 

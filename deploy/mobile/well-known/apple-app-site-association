@@ -1,0 +1,22 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "5H3WDGA573.net.vipe.aionex"
+        ],
+        "components": [
+          {
+            "/": "/*",
+            "comment": "AIONEX universal links"
+          }
+        ]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": [
+      "5H3WDGA573.net.vipe.aionex"
+    ]
+  }
+}
