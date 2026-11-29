@@ -6,6 +6,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../core/api/api_exception.dart';
 import '../../widgets/notice.dart';
 import 'owner_billing.dart';
+import 'owner_form.dart';
 
 /// The owner's billing desk, the same as the web console's `/owner/billing`:
 /// the money summary, organization accounts, payments and refunds, coupons,
@@ -41,10 +42,10 @@ class _OwnerBillingPageState extends ConsumerState<OwnerBillingPage> {
     }
   }
 
-  Future<Map<String, String>?> _ask(String title, List<_Field> fields, {String? message, String? confirm}) =>
+  Future<Map<String, String>?> _ask(String title, List<OwnerField> fields, {String? message, String? confirm}) =>
       showDialog<Map<String, String>>(
         context: context,
-        builder: (context) => _FormDialog(title: title, fields: fields, message: message, confirm: confirm),
+        builder: (context) => OwnerFormDialog(title: title, fields: fields, message: message, confirm: confirm),
       );
 
   // ---------------------------------------------------------------- accounts
@@ -52,11 +53,11 @@ class _OwnerBillingPageState extends ConsumerState<OwnerBillingPage> {
   Future<void> _changePlan(Map<String, Object?> account, List<Map<String, Object?>> plans, String lang) async {
     final l = AppLocalizations.of(context);
     final values = await _ask(account.text('organization'), [
-      _Field('plan', l.app_ownerBillingPlan,
-          kind: _Kind.choice,
+      OwnerField('plan', l.app_ownerBillingPlan,
+          kind: OwnerFieldKind.choice,
           initial: account.text('plan'),
           options: {for (final plan in plans) plan.text('code'): _planName(plan, lang)}),
-      _Field('seats', l.app_ownerBillingSeatsField, kind: _Kind.integer, initial: account.text('licensed_seats')),
+      OwnerField('seats', l.app_ownerBillingSeatsField, kind: OwnerFieldKind.integer, initial: account.text('licensed_seats')),
     ]);
     if (values == null) return;
     await _run(() => _repo.updateAccount(account.text('organization_id'),
@@ -76,8 +77,8 @@ class _OwnerBillingPageState extends ConsumerState<OwnerBillingPage> {
   Future<void> _credit(Map<String, Object?> account) async {
     final l = AppLocalizations.of(context);
     final values = await _ask(l.app_ownerBillingCredit, [
-      _Field('amount', l.app_ownerBillingAmountMinor, kind: _Kind.integer),
-      _Field('description', l.app_ownerBillingDescription),
+      OwnerField('amount', l.app_ownerBillingAmountMinor, kind: OwnerFieldKind.integer),
+      OwnerField('description', l.app_ownerBillingDescription),
     ], message: account.text('organization'));
     if (values == null) return;
     await _run(() => _repo.creditWallet(account.text('organization_id'), int.parse(values['amount']!), values['description']!));
@@ -86,8 +87,8 @@ class _OwnerBillingPageState extends ConsumerState<OwnerBillingPage> {
   Future<void> _usage(Map<String, Object?> account) async {
     final l = AppLocalizations.of(context);
     final values = await _ask(l.app_ownerBillingUsage, [
-      _Field('metric', l.app_ownerBillingMetric, pattern: RegExp(r'^[a-z0-9][a-z0-9._:-]*$')),
-      _Field('quantity', l.app_ownerBillingQuantity, kind: _Kind.integer),
+      OwnerField('metric', l.app_ownerBillingMetric, pattern: RegExp(r'^[a-z0-9][a-z0-9._:-]*$')),
+      OwnerField('quantity', l.app_ownerBillingQuantity, kind: OwnerFieldKind.integer),
     ], message: account.text('organization'));
     if (values == null) return;
     await _run(() => _repo.recordUsage(account.text('organization_id'), values['metric']!, int.parse(values['quantity']!)));
@@ -96,8 +97,8 @@ class _OwnerBillingPageState extends ConsumerState<OwnerBillingPage> {
   Future<void> _issueLicense(Map<String, Object?> account) async {
     final l = AppLocalizations.of(context);
     final values = await _ask(l.app_ownerBillingIssueLicense, [
-      _Field('seats', l.app_ownerBillingSeatsField, kind: _Kind.integer, initial: account.text('licensed_seats')),
-      _Field('expires', l.app_ownerBillingExpires, kind: _Kind.date, optional: true),
+      OwnerField('seats', l.app_ownerBillingSeatsField, kind: OwnerFieldKind.integer, initial: account.text('licensed_seats')),
+      OwnerField('expires', l.app_ownerBillingExpires, kind: OwnerFieldKind.date, optional: true),
     ], message: account.text('organization'));
     if (values == null) return;
     final expires = values['expires']!.isEmpty ? null : DateTime.parse(values['expires']!);
@@ -122,8 +123,8 @@ class _OwnerBillingPageState extends ConsumerState<OwnerBillingPage> {
   Future<void> _settle(Map<String, Object?> tx, bool succeeded) async {
     final l = AppLocalizations.of(context);
     final values = await _ask(succeeded ? l.app_ownerBillingSettle : l.app_ownerBillingFail, [
-      _Field('reference', l.app_ownerBillingReference, optional: true),
-      _Field('note', l.app_ownerBillingNote, optional: true),
+      OwnerField('reference', l.app_ownerBillingReference, optional: true),
+      OwnerField('note', l.app_ownerBillingNote, optional: true),
     ], message: ownerMoney(tx.integer('amount_minor'), tx.text('currency')));
     if (values == null) return;
     await _run(() => _repo.settle(tx.text('id'),
@@ -136,8 +137,8 @@ class _OwnerBillingPageState extends ConsumerState<OwnerBillingPage> {
     final l = AppLocalizations.of(context);
     final max = tx.integer('amount_minor');
     final values = await _ask(l.app_ownerBillingRefund, [
-      _Field('amount', l.app_ownerBillingAmountMinor, kind: _Kind.integer, initial: '$max', max: max),
-      _Field('reason', l.app_ownerReason, minLength: 2),
+      OwnerField('amount', l.app_ownerBillingAmountMinor, kind: OwnerFieldKind.integer, initial: '$max', max: max),
+      OwnerField('reason', l.app_ownerReason, minLength: 2),
     ], message: ownerMoney(max, tx.text('currency')));
     if (values == null) return;
     await _run(() => _repo.refund(tx.text('id'), int.parse(values['amount']!), values['reason']!));
@@ -148,15 +149,15 @@ class _OwnerBillingPageState extends ConsumerState<OwnerBillingPage> {
   Future<void> _newCoupon() async {
     final l = AppLocalizations.of(context);
     final values = await _ask(l.app_ownerBillingNewCoupon, [
-      _Field('code', l.app_ownerBillingCode),
-      _Field('type', l.app_ownerBillingDiscountType,
-          kind: _Kind.choice,
+      OwnerField('code', l.app_ownerBillingCode),
+      OwnerField('type', l.app_ownerBillingDiscountType,
+          kind: OwnerFieldKind.choice,
           initial: 'percent',
           options: {'percent': l.app_ownerBillingPercent, 'fixed': l.app_ownerBillingFixed}),
-      _Field('value', l.app_ownerBillingValue, kind: _Kind.decimal),
-      _Field('currency', l.app_ownerBillingCurrency, optional: true, pattern: RegExp(r'^[A-Za-z]{3}$')),
-      _Field('max', l.app_ownerBillingMaxRedemptions, kind: _Kind.integer, optional: true),
-      _Field('expires', l.app_ownerBillingExpires, kind: _Kind.date, optional: true),
+      OwnerField('value', l.app_ownerBillingValue, kind: OwnerFieldKind.decimal),
+      OwnerField('currency', l.app_ownerBillingCurrency, optional: true, pattern: RegExp(r'^[A-Za-z]{3}$')),
+      OwnerField('max', l.app_ownerBillingMaxRedemptions, kind: OwnerFieldKind.integer, optional: true),
+      OwnerField('expires', l.app_ownerBillingExpires, kind: OwnerFieldKind.date, optional: true),
     ]);
     if (values == null) return;
     await _run(() => _repo.createCoupon(
@@ -172,11 +173,11 @@ class _OwnerBillingPageState extends ConsumerState<OwnerBillingPage> {
   Future<void> _saveTax([Map<String, Object?>? current]) async {
     final l = AppLocalizations.of(context);
     final values = await _ask(l.app_ownerBillingSaveTax, [
-      _Field('code', l.app_ownerBillingCode, initial: current?.text('code') ?? ''),
-      _Field('country', l.app_ownerBillingCountry,
+      OwnerField('code', l.app_ownerBillingCode, initial: current?.text('code') ?? ''),
+      OwnerField('country', l.app_ownerBillingCountry,
           initial: current?.text('country_code') ?? '', pattern: RegExp(r'^[A-Za-z]{2}$')),
-      _Field('percentage', l.app_ownerBillingPercentage, kind: _Kind.decimal, initial: current?.text('percentage') ?? ''),
-      _Field('inclusive', l.app_ownerBillingInclusive, kind: _Kind.toggle, initial: '${current?.flag('inclusive') ?? false}'),
+      OwnerField('percentage', l.app_ownerBillingPercentage, kind: OwnerFieldKind.decimal, initial: current?.text('percentage') ?? ''),
+      OwnerField('inclusive', l.app_ownerBillingInclusive, kind: OwnerFieldKind.toggle, initial: '${current?.flag('inclusive') ?? false}'),
     ]);
     if (values == null) return;
     await _run(() => _repo.saveTax(
@@ -201,16 +202,16 @@ class _OwnerBillingPageState extends ConsumerState<OwnerBillingPage> {
     final l = AppLocalizations.of(context);
     if (options.isEmpty) return;
     final values = await _ask(l.app_ownerBillingNewMapping, [
-      _Field('store', l.app_ownerBillingStore,
-          kind: _Kind.choice, initial: 'app_store', options: const {'app_store': 'App Store', 'google_play': 'Google Play'}),
-      _Field('price', l.app_ownerBillingPeriod, kind: _Kind.choice, initial: _optionId(options.first), options: {
+      OwnerField('store', l.app_ownerBillingStore,
+          kind: OwnerFieldKind.choice, initial: 'app_store', options: const {'app_store': 'App Store', 'google_play': 'Google Play'}),
+      OwnerField('price', l.app_ownerBillingPeriod, kind: OwnerFieldKind.choice, initial: _optionId(options.first), options: {
         for (final option in options)
           _optionId(option):
               '${option.text('plan_code')} · ${option.text('period_code')} · ${ownerMoney(option.integer('amount_minor'), option.text('currency'))}',
       }),
-      _Field('product', l.app_ownerBillingProductId),
-      _Field('base', l.app_ownerBillingBasePlan, optional: true),
-      _Field('offer', l.app_ownerBillingOffer, optional: true),
+      OwnerField('product', l.app_ownerBillingProductId),
+      OwnerField('base', l.app_ownerBillingBasePlan, optional: true),
+      OwnerField('offer', l.app_ownerBillingOffer, optional: true),
     ]);
     if (values == null) return;
     final [plan, period] = values['price']!.split('|');
@@ -629,146 +630,4 @@ class _OwnerBillingPageState extends ConsumerState<OwnerBillingPage> {
   }
 
   static String _date(String iso) => ownerDate(iso);
-}
-
-enum _Kind { text, integer, decimal, date, toggle, choice }
-
-@immutable
-class _Field {
-  const _Field(
-    this.id,
-    this.label, {
-    this.kind = _Kind.text,
-    this.optional = false,
-    this.initial = '',
-    this.options = const {},
-    this.pattern,
-    this.max,
-    this.minLength = 1,
-  });
-  final String id;
-  final String label;
-  final _Kind kind;
-  final bool optional;
-  final String initial;
-  final Map<String, String> options;
-  final RegExp? pattern;
-  final int? max;
-  final int minLength;
-}
-
-/// One owner command's form; it returns every field's text, or null when cancelled.
-class _FormDialog extends StatefulWidget {
-  const _FormDialog({required this.title, required this.fields, this.message, this.confirm});
-  final String title;
-  final List<_Field> fields;
-  final String? message;
-  final String? confirm;
-
-  @override
-  State<_FormDialog> createState() => _FormDialogState();
-}
-
-class _FormDialogState extends State<_FormDialog> {
-  final _form = GlobalKey<FormState>();
-  late final Map<String, TextEditingController> _text = {
-    for (final f in widget.fields)
-      if (f.kind != _Kind.toggle && f.kind != _Kind.choice) f.id: TextEditingController(text: f.initial),
-  };
-  late final Map<String, String> _picked = {
-    for (final f in widget.fields)
-      if (f.kind == _Kind.toggle) f.id: f.initial == 'true' ? 'true' : 'false',
-    for (final f in widget.fields)
-      if (f.kind == _Kind.choice) f.id: f.options.containsKey(f.initial) ? f.initial : f.options.keys.first,
-  };
-
-  @override
-  void dispose() {
-    for (final c in _text.values) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  String? _validate(_Field field, String? raw, AppLocalizations l) {
-    final value = (raw ?? '').trim();
-    if (value.isEmpty) return field.optional ? null : l.app_ownerBillingRequired;
-    final ok = switch (field.kind) {
-      _Kind.integer => (int.tryParse(value) ?? 0) > 0 && (field.max == null || int.parse(value) <= field.max!),
-      _Kind.decimal => (double.tryParse(value) ?? -1) >= 0,
-      _Kind.date => RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value) && DateTime.tryParse(value) != null,
-      _ => value.length >= field.minLength && (field.pattern?.hasMatch(value) ?? true),
-    };
-    return ok ? null : l.app_ownerBillingInvalid;
-  }
-
-  Widget _input(_Field field, AppLocalizations l) {
-    final key = Key('billing-field-${field.id}');
-    switch (field.kind) {
-      case _Kind.toggle:
-        return SwitchListTile(
-          key: key,
-          contentPadding: EdgeInsets.zero,
-          title: Text(field.label),
-          value: _picked[field.id] == 'true',
-          onChanged: (on) => setState(() => _picked[field.id] = '$on'),
-        );
-      case _Kind.choice:
-        return DropdownButtonFormField<String>(
-          key: key,
-          initialValue: _picked[field.id],
-          isExpanded: true,
-          decoration: InputDecoration(labelText: field.label),
-          items: [
-            for (final e in field.options.entries)
-              DropdownMenuItem(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis)),
-          ],
-          onChanged: (value) => setState(() => _picked[field.id] = value ?? _picked[field.id]!),
-        );
-      case _Kind.text || _Kind.integer || _Kind.decimal || _Kind.date:
-        return TextFormField(
-          key: key,
-          controller: _text[field.id],
-          keyboardType: switch (field.kind) {
-            _Kind.integer => TextInputType.number,
-            _Kind.decimal => const TextInputType.numberWithOptions(decimal: true),
-            _Kind.date => TextInputType.datetime,
-            _ => TextInputType.text,
-          },
-          decoration: InputDecoration(labelText: field.label, hintText: field.kind == _Kind.date ? 'YYYY-MM-DD' : null),
-          validator: (value) => _validate(field, value, l),
-        );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(widget.title),
-      content: Form(
-        key: _form,
-        child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (widget.message != null) Text(widget.message!),
-            for (final field in widget.fields) ...[const SizedBox(height: 8), _input(field, l)],
-          ]),
-        ),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(MaterialLocalizations.of(context).cancelButtonLabel)),
-        FilledButton(
-          key: const Key('billing-submit'),
-          onPressed: () {
-            if (!(_form.currentState?.validate() ?? false)) return;
-            Navigator.pop(context, {
-              for (final e in _text.entries) e.key: e.value.text.trim(),
-              ..._picked,
-            });
-          },
-          child: Text(widget.confirm ?? l.app_ownerBillingSave),
-        ),
-      ],
-    );
-  }
 }
