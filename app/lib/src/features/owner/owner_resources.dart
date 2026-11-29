@@ -89,6 +89,9 @@ final ownerDomains = <OwnerDomain>[
     _a('send-test', (l) => l.app_ownerActionSendTest),
     _a('toggle', (l) => l.app_ownerActionToggle, reason: true),
   ]),
+  OwnerDomain('support', Icons.support_agent_outlined, (l) => l.app_ownerDomainSupport),
+  OwnerDomain('delivery', Icons.outbox_outlined, (l) => l.app_ownerDomainDelivery),
+  OwnerDomain('notification-rules', Icons.rule_outlined, (l) => l.app_ownerDomainNotificationRules),
   OwnerDomain('notifications', Icons.notifications_outlined, (l) => l.app_ownerDomainNotifications, [
     _a('mark-all-read', (l) => l.app_ownerActionMarkAllRead),
   ]),
@@ -126,7 +129,12 @@ final ownerDomains = <OwnerDomain>[
 ];
 
 /// Owner domains that open a dedicated screen instead of the generic list.
-const ownerDomainScreens = {'billing': '/owner/billing'};
+const ownerDomainScreens = {
+  'billing': '/owner/billing',
+  'support': '/owner/support',
+  'delivery': '/owner/communications',
+  'notification-rules': '/owner/notification-rules',
+};
 
 OwnerDomain? ownerDomainById(String id) => ownerDomains.where((d) => d.id == id).firstOrNull;
 

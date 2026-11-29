@@ -628,13 +628,7 @@ class _OwnerBillingPageState extends ConsumerState<OwnerBillingPage> {
     ]);
   }
 
-  static String _date(String iso) {
-    final value = DateTime.tryParse(iso);
-    if (value == null) return iso;
-    final local = value.toLocal();
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${local.year}-${two(local.month)}-${two(local.day)} ${two(local.hour)}:${two(local.minute)}';
-  }
+  static String _date(String iso) => ownerDate(iso);
 }
 
 enum _Kind { text, integer, decimal, date, toggle, choice }

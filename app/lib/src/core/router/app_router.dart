@@ -20,6 +20,7 @@ import '../../features/info/info_pages.dart';
 import '../../features/notifications/notification_settings_page.dart';
 import '../../features/notifications/notifications.dart';
 import '../../features/owner/owner_billing_page.dart';
+import '../../features/owner/owner_ops_pages.dart';
 import '../../features/owner/owner_pages.dart';
 import '../../features/profile/account_security_page.dart';
 import '../../features/profile/profile_page.dart';
@@ -88,6 +89,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/splash', builder: (context, state) => const SplashPage()),
       GoRoute(path: '/owner', builder: (context, state) => const SecureScreen(child: OwnerGatePage())),
       GoRoute(path: '/owner/billing', builder: (context, state) => const SecureScreen(child: OwnerBillingPage())),
+      GoRoute(path: '/owner/support', builder: (context, state) => const SecureScreen(child: OwnerSupportPage())),
+      GoRoute(
+        path: '/owner/support/:id',
+        builder: (context, state) => SecureScreen(child: OwnerSupportRequestPage(requestId: state.pathParameters['id']!)),
+      ),
+      GoRoute(path: '/owner/communications', builder: (context, state) => const SecureScreen(child: OwnerCommunicationsPage())),
+      GoRoute(
+        path: '/owner/notification-rules',
+        builder: (context, state) => const SecureScreen(child: OwnerNotificationRulesPage()),
+      ),
       GoRoute(
         path: '/owner/r/:domain',
         builder: (context, state) => SecureScreen(child: OwnerResourcePage(domainId: state.pathParameters['domain']!)),

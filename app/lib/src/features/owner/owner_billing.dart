@@ -143,3 +143,12 @@ String ownerMoney(int minor, String currency) {
   final amount = zeroDecimal.contains(code) ? minor.toString() : (minor / 100).toStringAsFixed(2);
   return code.isEmpty ? amount : '$amount $code';
 }
+
+/// An ISO time as local "YYYY-MM-DD HH:MM" (the raw text when it is not a time).
+String ownerDate(String iso) {
+  final value = DateTime.tryParse(iso);
+  if (value == null) return iso;
+  final local = value.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${local.year}-${two(local.month)}-${two(local.day)} ${two(local.hour)}:${two(local.minute)}';
+}
