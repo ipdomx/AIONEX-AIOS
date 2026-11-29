@@ -257,7 +257,8 @@
 - [ ] N-11 **النشر:** Google Play (Internal ← Production)، وApp Store (TestFlight ← Review)، وشيل الغلاف القديم من `mobile/`. **محتاج:** حساب Google Play Console للشركة، وبناء الآيفون محتاج macOS (Codemagic أو GitHub macOS runner). **التكلفة بتتعرض على المالك قبل أي اشتراك.**
   - [x] (2026-11-29) **توقيع أندرويد بمفتاح النشر:** `build.gradle.kts` بقى بيوقّع نسخة الـ release بمفتاح المتجر لو اتبعتله من البيئة (`AIONEX_ANDROID_KEYSTORE` ومعاه الباسوردات والـ alias)، ومن غيره (CI والأجهزة) بيرجع لمفتاح debug زي الأول. المفتاح نفسه عمره ما بيدخل git. على السيرفر `native-app/fl-release.sh` بيركّب المفتاح read-only، وبيقرا الباسوردات جوه الحاوية، ومش بيطبعها. **اتجرب:** `apksigner` طلّع SHA-256 `E5:F9…DA:74` وSHA-1 `05:AD…1A:41`، وهما نفس بصمات `assetlinks.json`. النسخة اتسطبت على المحاكي وفتحت، ولما دوست «Continue with Google» فتحت صفحة `accounts.google.com`، يعني Firebase قبل المفتاح الجديد.
   - [x] (2026-11-29) **المالك عمل:** ضاف بصمتي مفتاح النشر (SHA-1 وSHA-256) لتطبيق الأندرويد على Firebase. وسجّل App ID `net.vipe.aionex` على Apple في نفس تيم شو لايف (`5H3WDGA573`)، ومعاه Associated Domains وPush Notifications وSign in with Apple.
-  - [ ] باقي: مفتاح APNs للـ push على iOS، وبناء iOS على macOS، ومنتجات الاشتراك (P-07b)، وحساب Play Console.
+  - [x] (2026-11-29) **مفتاح APNs:** المالك عمل مفتاح جديد خاص بـ AIONEX (`AIONEX APNs`، Key ID `7P99Q594WS`، Sandbox & Production، Team Scoped)، ومفتاح شو لايف زي ما هو. ورفع ملف `.p8` بنفسه على Firebase (Cloud Messaging ← AIONEX AIOS iOS) في خانتي development وproduction، والملف ما عدّاش على الشات ولا السيرفر.
+  - [ ] باقي: بناء iOS على macOS، ومنتجات الاشتراك (P-07b)، وحساب Play Console.
 
 ### التحويل الكامل لتطبيقات (قرار المالك 8، 2026-11-26)
 حصر 2026-11-26: مقارنة كل الـ endpoints اللي الموقع بيستخدمها (`vip-frontend/src/lib`) باللي التطبيق بيستخدمها. ده اللي ناقص عشان الموقع يتقفل من غير ما حاجة تضيع:
