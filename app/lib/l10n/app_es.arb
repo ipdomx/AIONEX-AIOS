@@ -281,6 +281,7 @@
   "app_notificationSettings": "Ajustes de notificaciones",
   "app_openAuthenticator": "Abrir en la app de autenticación",
   "app_ownerConsoleOnly": "Esta cuenta solo inicia sesión desde la consola del propietario.",
+  "app_passkeyUnsupported": "Este teléfono no admite llaves de acceso o no tiene configurado un bloqueo de pantalla.",
   "app_purchaseActive": "Tu plan está activo.",
   "app_purchaseFailed": "La compra no se completó. Si se te cobró, usa Restaurar compras.",
   "app_purchaseInStoreApp": "La suscripción está disponible en las apps de App Store y Google Play.",

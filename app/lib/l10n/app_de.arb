@@ -281,6 +281,7 @@
   "app_notificationSettings": "Benachrichtigungseinstellungen",
   "app_openAuthenticator": "In Authenticator-App öffnen",
   "app_ownerConsoleOnly": "Dieses Konto meldet sich nur über die Owner-Konsole an.",
+  "app_passkeyUnsupported": "Dieses Telefon unterstützt keine Passkeys oder es ist keine Displaysperre eingerichtet.",
   "app_purchaseActive": "Ihr Tarif ist aktiv.",
   "app_purchaseFailed": "Der Kauf wurde nicht abgeschlossen. Falls Ihnen etwas berechnet wurde, nutzen Sie „Käufe wiederherstellen“.",
   "app_purchaseInStoreApp": "Abonnieren ist in der App aus dem App Store und von Google Play möglich.",

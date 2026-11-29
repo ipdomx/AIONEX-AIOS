@@ -69,5 +69,6 @@
   "studioSectors": "Sectors",
   "identityMediaPlan": "Face and voice media is included in the Business plan.",
   "identityMediaLimitReached": "Your organization has used today's face and voice runs. Try again after 24 hours.",
-  "identityMediaUsage": "{used} of {limit} runs in the last 24 hours"
+  "identityMediaUsage": "{used} of {limit} runs in the last 24 hours",
+  "passkeyUnsupported": "This phone doesn't support passkeys, or no screen lock is set up."
 }

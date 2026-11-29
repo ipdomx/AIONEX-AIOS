@@ -69,5 +69,6 @@
   "studioSectors": "القطاعات",
   "identityMediaPlan": "الوجه والصوت متاح في باقة Business.",
   "identityMediaLimitReached": "مؤسستك استخدمت عمليات الوجه والصوت بتاعة النهارده. جرّب تاني بعد 24 ساعة.",
-  "identityMediaUsage": "{used} من {limit} عملية في آخر 24 ساعة"
+  "identityMediaUsage": "{used} من {limit} عملية في آخر 24 ساعة",
+  "passkeyUnsupported": "هذا الهاتف لا يدعم مفاتيح المرور، أو لم يتم إعداد قفل للشاشة."
 }

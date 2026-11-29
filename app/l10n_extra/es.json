@@ -69,5 +69,6 @@
   "studioSectors": "Sectores",
   "identityMediaPlan": "Los medios de rostro y voz están incluidos en el plan Business.",
   "identityMediaLimitReached": "Tu organización ya usó las ejecuciones de rostro y voz de hoy. Vuelve a intentarlo en 24 horas.",
-  "identityMediaUsage": "{used} de {limit} ejecuciones en las últimas 24 horas"
+  "identityMediaUsage": "{used} de {limit} ejecuciones en las últimas 24 horas",
+  "passkeyUnsupported": "Este teléfono no admite llaves de acceso o no tiene configurado un bloqueo de pantalla."
 }

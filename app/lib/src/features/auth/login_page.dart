@@ -8,6 +8,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/auth/auth_repository.dart';
 import '../../core/auth/models.dart';
+import '../../core/auth/passkey_device.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/firebase/firebase_setup.dart';
 import '../../core/providers.dart';
@@ -30,6 +31,16 @@ final socialSignInProvidersProvider = FutureProvider.autoDispose<List<SocialProv
     return usable;
   } on Object {
     return const [];
+  }
+});
+
+/// "Sign in with a passkey": the phone supports them and the owner has them on.
+final passkeySignInProvider = FutureProvider.autoDispose<bool>((ref) async {
+  if (!await ref.watch(passkeysAvailableProvider.future)) return false;
+  try {
+    return await ref.watch(authRepositoryProvider).passkeysEnabled();
+  } on Object {
+    return false;
   }
 });
 
@@ -105,10 +116,35 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     }
   }
 
+  Future<void> _passkey() async {
+    if (_busy) return;
+    final l = AppLocalizations.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final outcome = await ref.read(sessionProvider.notifier).signInWithPasskey(ref.read(passkeyDeviceProvider));
+      if (!mounted) return;
+      if (outcome is LoginNeedsMfa) context.go('/login/mfa', extra: outcome.challenge);
+    } on PasskeyCancelled {
+      // Closed the system sheet: nothing to report.
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() => _error = error is OwnerConsoleOnlyException || (error is ApiException && error.failure != ApiFailure.unauthorized)
+            ? describeLoginError(l, error)
+            : l.auth_passkeyError);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final passkeys = ref.watch(passkeySignInProvider).value ?? false;
     final session = ref.watch(sessionProvider).value;
     final socialProviders = ref.watch(socialSignInProvidersProvider).value ?? const <SocialProvider>[];
     final notice = switch (session) {
@@ -196,6 +232,15 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 onPressed: _busy ? null : _submit,
                 child: Text(_busy ? l.auth_signingIn : l.auth_signIn),
               ),
+              if (passkeys) ...[
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  key: const Key('login-passkey'),
+                  onPressed: _busy ? null : _passkey,
+                  icon: const Icon(Icons.fingerprint),
+                  label: Text(l.auth_signInWithPasskey),
+                ),
+              ],
               if (socialProviders.isNotEmpty) ...[
                 const SizedBox(height: 20),
                 Row(

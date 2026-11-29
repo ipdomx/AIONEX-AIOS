@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers.dart';
 import 'models.dart';
+import 'passkey_device.dart';
 
 sealed class SessionState {
   const SessionState();
@@ -51,6 +52,13 @@ class SessionController extends AsyncNotifier<SessionState> {
   /// SocialRegistrationRequired when the identity has no account yet.
   Future<LoginOutcome> signInWithSocial(String idToken) async {
     final outcome = await ref.read(authRepositoryProvider).socialSignIn(idToken);
+    if (outcome is LoginSucceeded) state = AsyncData(SignedIn(outcome.user));
+    return outcome;
+  }
+
+  /// Passkey sign-in (throws PasskeyCancelled when the sheet is closed).
+  Future<LoginOutcome> signInWithPasskey(PasskeyDevice device) async {
+    final outcome = await ref.read(authRepositoryProvider).passkeySignIn(device);
     if (outcome is LoginSucceeded) state = AsyncData(SignedIn(outcome.user));
     return outcome;
   }

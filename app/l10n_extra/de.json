@@ -69,5 +69,6 @@
   "studioSectors": "Branchen",
   "identityMediaPlan": "Gesichts- und Stimmmedien sind im Business-Tarif enthalten.",
   "identityMediaLimitReached": "Ihre Organisation hat die heutigen Gesichts- und Stimmläufe aufgebraucht. Versuchen Sie es nach 24 Stunden erneut.",
-  "identityMediaUsage": "{used} von {limit} Läufen in den letzten 24 Stunden"
+  "identityMediaUsage": "{used} von {limit} Läufen in den letzten 24 Stunden",
+  "passkeyUnsupported": "Dieses Telefon unterstützt keine Passkeys oder es ist keine Displaysperre eingerichtet."
 }

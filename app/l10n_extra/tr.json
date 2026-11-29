@@ -69,5 +69,6 @@
   "studioSectors": "Sektörler",
   "identityMediaPlan": "Yüz ve ses medyası Business planına dahildir.",
   "identityMediaLimitReached": "Kuruluşunuz bugünkü yüz ve ses çalıştırmalarını kullandı. 24 saat sonra tekrar deneyin.",
-  "identityMediaUsage": "Son 24 saatte {limit} çalıştırmanın {used} tanesi"
+  "identityMediaUsage": "Son 24 saatte {limit} çalıştırmanın {used} tanesi",
+  "passkeyUnsupported": "Bu telefon geçiş anahtarlarını desteklemiyor veya ekran kilidi ayarlı değil."
 }

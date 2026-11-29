@@ -281,6 +281,7 @@
   "app_notificationSettings": "Paramètres des notifications",
   "app_openAuthenticator": "Ouvrir dans l’application d’authentification",
   "app_ownerConsoleOnly": "Ce compte se connecte uniquement depuis la console propriétaire.",
+  "app_passkeyUnsupported": "Ce téléphone ne prend pas en charge les clés d'accès, ou aucun verrouillage d'écran n'est configuré.",
   "app_purchaseActive": "Votre forfait est actif.",
   "app_purchaseFailed": "L’achat n’a pas abouti. Si vous avez été débité, utilisez Restaurer les achats.",
   "app_purchaseInStoreApp": "L’abonnement est disponible dans les apps App Store et Google Play.",

@@ -281,6 +281,7 @@
   "app_notificationSettings": "Bildirim ayarları",
   "app_openAuthenticator": "Doğrulama uygulamasında aç",
   "app_ownerConsoleOnly": "Bu hesap yalnızca sahip konsolundan giriş yapar.",
+  "app_passkeyUnsupported": "Bu telefon geçiş anahtarlarını desteklemiyor veya ekran kilidi ayarlı değil.",
   "app_purchaseActive": "Planınız etkin.",
   "app_purchaseFailed": "Satın alma tamamlanmadı. Ücret alındıysa Satın alımları geri yükle seçeneğini kullanın.",
   "app_purchaseInStoreApp": "Abonelik App Store ve Google Play uygulamalarında kullanılabilir.",

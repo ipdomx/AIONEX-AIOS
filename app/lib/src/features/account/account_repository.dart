@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_client.dart';
+import '../../core/auth/passkey_device.dart';
 import '../../core/providers.dart';
 
 /// GET/PATCH /settings: the account as the profile screen shows it.
@@ -87,6 +88,23 @@ class AccountSession {
       );
 }
 
+@immutable
+class PasskeySummary {
+  const PasskeySummary({required this.id, required this.nickname, required this.createdAt, this.lastUsedAt});
+
+  final String id;
+  final String nickname;
+  final DateTime? createdAt;
+  final DateTime? lastUsedAt;
+
+  factory PasskeySummary.fromJson(Map<String, Object?> json) => PasskeySummary(
+        id: (json['id'] as String?) ?? '',
+        nickname: (json['nickname'] as String?) ?? '',
+        createdAt: DateTime.tryParse((json['created_at'] as String?) ?? ''),
+        lastUsedAt: DateTime.tryParse((json['last_used_at'] as String?) ?? ''),
+      );
+}
+
 /// Profile, password, MFA, sessions and password recovery (/settings, /auth).
 class AccountRepository {
   AccountRepository(this._api);
@@ -146,6 +164,30 @@ class AccountRepository {
     await _api.deleteJson('/settings/sessions/${Uri.encodeComponent(id)}');
   }
 
+  Future<List<PasskeySummary>> passkeys() async => [
+        for (final row in await _api.getList('/auth/passkeys'))
+          if (row is Map) PasskeySummary.fromJson(row.cast<String, Object?>()),
+      ];
+
+  /// The server's options, the phone's "create a passkey" sheet, then the result
+  /// back for verification (the same flow as the website's registerPasskey).
+  Future<PasskeySummary> addPasskey(PasskeyDevice device, String nickname) async {
+    final ceremony = await _api.postJson('/auth/passkeys/registration/options', body: const {}, retry: false);
+    final publicKey = ceremony['public_key'];
+    final ceremonyId = ceremony['ceremony_id'];
+    if (publicKey is! Map || ceremonyId is! String) throw const FormatException('Passkey options are incomplete');
+    final credential = await device.create(publicKey.cast<String, Object?>());
+    return PasskeySummary.fromJson(await _api.postJson(
+      '/auth/passkeys/registration/verify',
+      body: {'ceremony_id': ceremonyId, 'credential': credential, 'nickname': nickname.trim()},
+      retry: false,
+    ));
+  }
+
+  Future<void> deletePasskey(String id) async {
+    await _api.deleteJson('/auth/passkeys/${Uri.encodeComponent(id)}');
+  }
+
   /// Always "accepted": the server never says whether the email exists.
   Future<void> requestPasswordReset(String email) async {
     await _api.postJson('/auth/password-reset', body: {'email': email.trim()}, auth: false, retry: false);
@@ -173,4 +215,8 @@ final accountSettingsProvider = FutureProvider.autoDispose<AccountSettings>(
 
 final accountSessionsProvider = FutureProvider.autoDispose<List<AccountSession>>(
   (ref) => ref.watch(accountRepositoryProvider).sessions(),
+);
+
+final passkeysProvider = FutureProvider.autoDispose<List<PasskeySummary>>(
+  (ref) => ref.watch(accountRepositoryProvider).passkeys(),
 );

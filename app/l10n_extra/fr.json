@@ -69,5 +69,6 @@
   "studioSectors": "Secteurs",
   "identityMediaPlan": "Les médias visage et voix sont inclus dans le forfait Business.",
   "identityMediaLimitReached": "Votre organisation a utilisé les exécutions visage et voix du jour. Réessayez dans 24 heures.",
-  "identityMediaUsage": "{used} sur {limit} exécutions sur les dernières 24 heures"
+  "identityMediaUsage": "{used} sur {limit} exécutions sur les dernières 24 heures",
+  "passkeyUnsupported": "Ce téléphone ne prend pas en charge les clés d'accès, ou aucun verrouillage d'écran n'est configuré."
 }
