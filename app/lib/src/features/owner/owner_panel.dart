@@ -95,11 +95,22 @@ class PanelSection {
 /// commands. Pages that are lists, values and forms on the web share this one screen.
 @immutable
 class OwnerPanel {
-  const OwnerPanel(this.id, this.icon, this.title, {required this.path, this.sections = const [], this.commands = const []});
+  const OwnerPanel(
+    this.id,
+    this.icon,
+    this.title, {
+    required this.path,
+    this.list = false,
+    this.sections = const [],
+    this.commands = const [],
+  });
   final String id;
   final IconData icon;
   final PanelLabel title;
   final String path;
+
+  /// The snapshot GET answers a JSON array (read as `items`).
+  final bool list;
   final List<PanelSection> sections;
   final List<PanelCommand> commands;
 }
@@ -254,8 +265,16 @@ class OwnerPanelPage extends ConsumerStatefulWidget {
 
 class _OwnerPanelPageState extends ConsumerState<OwnerPanelPage> {
   bool _busy = false;
+  String _query = '';
 
-  (String, bool) get _main => (widget.panel.path, false);
+  /// Rows that contain the search text in any of their values.
+  bool _matches(PanelRow row) {
+    if (_query.isEmpty) return true;
+    final needle = _query.toLowerCase();
+    return row.values.any((v) => _isScalar(v) && panelScalar(v).toLowerCase().contains(needle));
+  }
+
+  (String, bool) get _main => (widget.panel.path, widget.panel.list);
 
   void _reload() {
     ref.invalidate(panelDataProvider(_main));
@@ -375,8 +394,9 @@ class _OwnerPanelPageState extends ConsumerState<OwnerPanelPage> {
     final l = AppLocalizations.of(context);
     Widget body(PanelRow source) {
       final value = section.path == null ? panelAt(snapshot, section.keyPath) : panelAt(source, section.keyPath.isEmpty ? const ['items'] : section.keyPath);
-      final rows = panelRows(value);
-      if (rows.isEmpty && value is Map<String, Object?> && value.isNotEmpty) {
+      final all = panelRows(value);
+      final rows = all.where(_matches).toList();
+      if (all.isEmpty && value is Map<String, Object?> && value.isNotEmpty) {
         return Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -451,6 +471,12 @@ class _OwnerPanelPageState extends ConsumerState<OwnerPanelPage> {
                 key: Key('owner-panel-${panel.id}'),
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 32),
                 children: [
+                  TextField(
+                    key: const Key('panel-search'),
+                    decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: l.app_ownerPanelSearch),
+                    onChanged: (value) => setState(() => _query = value.trim()),
+                  ),
+                  const SizedBox(height: 8),
                   if (panel.commands.isNotEmpty) _buttons(panel.commands, snapshot, snapshot, 'top'),
                   for (final section in panel.sections) _section(section, snapshot),
                 ],
