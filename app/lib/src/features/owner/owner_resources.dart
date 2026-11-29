@@ -89,6 +89,13 @@ final ownerDomains = <OwnerDomain>[
     _a('send-test', (l) => l.app_ownerActionSendTest),
     _a('toggle', (l) => l.app_ownerActionToggle, reason: true),
   ]),
+  OwnerDomain('three-d', Icons.view_in_ar_outlined, (l) => l.app_ownerDomainThreeD),
+  OwnerDomain('identity-media', Icons.face_retouching_natural_outlined, (l) => l.app_ownerDomainIdentityMedia),
+  OwnerDomain('studio-governance', Icons.palette_outlined, (l) => l.app_ownerDomainStudioGovernance),
+  OwnerDomain('security-lab', Icons.security_outlined, (l) => l.app_ownerDomainSecurityLab),
+  OwnerDomain('project-ai', Icons.psychology_outlined, (l) => l.app_ownerDomainProjectAi),
+  OwnerDomain('conversation-governance', Icons.forum_outlined, (l) => l.app_ownerDomainConversationGovernance),
+  OwnerDomain('mobile-delivery', Icons.phone_iphone_outlined, (l) => l.app_ownerDomainMobileDelivery),
   OwnerDomain('portal', Icons.web_outlined, (l) => l.app_ownerDomainPortal),
   OwnerDomain('support', Icons.support_agent_outlined, (l) => l.app_ownerDomainSupport),
   OwnerDomain('delivery', Icons.outbox_outlined, (l) => l.app_ownerDomainDelivery),
@@ -130,9 +137,19 @@ final ownerDomains = <OwnerDomain>[
 ];
 
 /// Owner domains that open a dedicated screen instead of the generic list.
-const ownerDomainScreens = {
+final ownerDomainScreens = {
   'billing': '/owner/billing',
   'portal': '/owner/portal',
+  for (final id in const [
+    'three-d',
+    'identity-media',
+    'studio-governance',
+    'security-lab',
+    'project-ai',
+    'conversation-governance',
+    'mobile-delivery',
+  ])
+    id: '/owner/p/$id',
   'support': '/owner/support',
   'delivery': '/owner/communications',
   'notification-rules': '/owner/notification-rules',
