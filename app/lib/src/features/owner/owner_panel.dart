@@ -323,6 +323,15 @@ class _OwnerPanelPageState extends ConsumerState<OwnerPanelPage> {
     }
   }
 
+  /// A row's identity for keys: its id-like field, else its map key, else its index.
+  static String _rowId(PanelRow row, int index) {
+    for (final k in const ['id', 'request_id', 'capability_id', 'user_id', '_key']) {
+      final v = panelScalar(row[k]);
+      if (v.isNotEmpty) return v;
+    }
+    return '$index';
+  }
+
   static String _title(PanelRow row, List<String> keys) {
     for (final k in keys) {
       final v = panelScalar(row[k]);
@@ -383,7 +392,7 @@ class _OwnerPanelPageState extends ConsumerState<OwnerPanelPage> {
       return Column(children: [
         for (final (i, row) in rows.indexed)
           Card(
-            key: Key('panel-row-${panelScalar(row['id']).isEmpty ? panelScalar(row['_key']).isEmpty ? '$i' : panelScalar(row['_key']) : panelScalar(row['id'])}'),
+            key: Key('panel-row-${_rowId(row, i)}'),
             child: ExpansionTile(
               title: Text(_title(row, section.titleKeys)),
               subtitle: row['status'] == null && row['state'] == null
@@ -395,7 +404,7 @@ class _OwnerPanelPageState extends ConsumerState<OwnerPanelPage> {
                 _values(row),
                 if (section.commands.isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  _buttons(section.commands, row, snapshot, panelScalar(row['id'] ?? row['_key'])),
+                  _buttons(section.commands, row, snapshot, _rowId(row, i)),
                 ],
               ],
             ),
