@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 
-/// How a form field is typed: [multi] is several choices, returned comma-joined.
-enum OwnerFieldKind { text, integer, decimal, date, toggle, choice, multi }
+/// How a form field is typed: [multi] is several choices, returned comma-joined;
+/// [secret] is hidden text (a password).
+enum OwnerFieldKind { text, integer, decimal, date, toggle, choice, multi, secret }
 
 @immutable
 class OwnerField {
@@ -123,10 +124,13 @@ class OwnerFormDialogState extends State<OwnerFormDialog> {
           ],
           onChanged: (value) => setState(() => _picked[field.id] = value ?? _picked[field.id]!),
         );
-      case OwnerFieldKind.text || OwnerFieldKind.integer || OwnerFieldKind.decimal || OwnerFieldKind.date:
+      case OwnerFieldKind.text || OwnerFieldKind.integer || OwnerFieldKind.decimal || OwnerFieldKind.date || OwnerFieldKind.secret:
         return TextFormField(
           key: key,
           controller: _text[field.id],
+          obscureText: field.kind == OwnerFieldKind.secret,
+          autocorrect: field.kind != OwnerFieldKind.secret,
+          enableSuggestions: field.kind != OwnerFieldKind.secret,
           keyboardType: switch (field.kind) {
             OwnerFieldKind.integer => TextInputType.number,
             OwnerFieldKind.decimal => const TextInputType.numberWithOptions(decimal: true),

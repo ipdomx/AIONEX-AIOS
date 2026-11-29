@@ -91,6 +91,32 @@ final _responses = <(String, String), Object?>{
     'balance_amount_private': false,
   },
   ('PUT', '/owner/project-ai/providers/prov-1/finance'): {'provider_id': 'prov-1'},
+  ('GET', '/owner/runtime'): {
+    'organizations': [
+      {'id': 'org-1', 'name': 'Acme', 'status': 'active'},
+    ],
+    'users': [
+      {'id': 'user-9', 'name': 'Sam', 'email': 'sam@acme.com', 'status': 'active'},
+    ],
+    'projects': <Object>[],
+  },
+  ('GET', '/owner/resources/access'): {
+    'items': [
+      {'id': 'role-admin', 'name': 'Admin', 'status': 'active'},
+      {'id': 'role-old', 'name': 'Old', 'status': 'suspended'},
+    ],
+  },
+  ('POST', '/owner/operations'): {'ok': true, 'operationId': 'op-1', 'message': 'User created.'},
+  ('GET', '/owner/security-integration'): {
+    'targets': [
+      {'id': 'waf', 'name': 'WAF', 'status': 'warning'},
+    ],
+  },
+  ('POST', '/owner/security-integration/waf/command'): {'targets': <Object>[]},
+  ('GET', '/owner/releases'): [
+    {'id': 'rc-1', 'version': '1.4.0', 'status': 'ready', 'closed': false},
+  ],
+  ('POST', '/owner/releases/rc-1/evidence'): {'id': 'ev-1'},
 };
 
 Future<List<RequestOptions>> start(WidgetTester tester, String location) async {
@@ -239,6 +265,83 @@ void main() {
       'critical_balance_threshold_usd': 2.0,
       'enabled': true,
       'balance_amount_private': false,
+    });
+  });
+
+  testWidgets('users: the owner creates a user with a live role and bans another', (tester) async {
+    final seen = await start(tester, '/owner/p/operations');
+    await tester.tap(find.byKey(const Key('panel-top-create-user')));
+    await tester.pumpAndSettle();
+    expect(find.text('Old'), findsNothing);
+    await tester.enterText(find.byKey(const Key('billing-field-name')), 'Nora');
+    await tester.enterText(find.byKey(const Key('billing-field-email')), 'nora@acme.com');
+    await tester.enterText(find.byKey(const Key('billing-field-password')), 'short');
+    await tester.tap(find.byKey(const Key('billing-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('Check this value'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('billing-field-password')), 'a-long-passphrase-1');
+    await tester.tap(find.byKey(const Key('billing-submit')));
+    await tester.pumpAndSettle();
+    expect(body(seen.lastWhere((r) => r.method == 'POST')), {
+      'entity': 'user',
+      'operation': 'create',
+      'payload': {
+        'name': 'Nora',
+        'email': 'nora@acme.com',
+        'password': 'a-long-passphrase-1',
+        'organization_id': 'org-1',
+        'role_id': 'role-admin',
+      },
+    });
+    expect(find.text('User created.'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('panel-row-user-9')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('panel-user-9-ban')));
+    await tester.tap(find.byKey(const Key('panel-user-9-ban')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('billing-field-reason')), 'fraud');
+    await tester.tap(find.byKey(const Key('billing-submit')));
+    await tester.pumpAndSettle();
+    expect(body(seen.lastWhere((r) => r.method == 'POST')),
+        {'entity': 'user', 'operation': 'ban', 'id': 'user-9', 'payload': {'reason': 'fraud'}});
+  });
+
+  testWidgets('search narrows the rows and a per-target command is confirmed then sent', (tester) async {
+    final seen = await start(tester, '/owner/p/security-integration');
+    await tester.enterText(find.byKey(const Key('panel-search')), 'nothing-matches');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('panel-row-waf')), findsNothing);
+    await tester.enterText(find.byKey(const Key('panel-search')), 'waf');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('panel-row-waf')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('panel-waf-acknowledge')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('billing-submit')));
+    await tester.pumpAndSettle();
+    expect(body(seen.lastWhere((r) => r.method == 'POST')), {'action': 'acknowledge'});
+  });
+
+  testWidgets('release evidence turns the digest list into a map', (tester) async {
+    final seen = await start(tester, '/owner/p/release-governance');
+    await tester.tap(find.byKey(const Key('panel-row-rc-1')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('panel-rc-1-evidence')));
+    await tester.tap(find.byKey(const Key('panel-rc-1-evidence')));
+    await tester.pumpAndSettle();
+    final digest = 'sha256:${'a' * 64}';
+    await tester.enterText(find.byKey(const Key('billing-field-commit')), 'abc1234');
+    await tester.enterText(find.byKey(const Key('billing-field-digests')), 'backend=$digest');
+    await tester.tap(find.byKey(const Key('billing-submit')));
+    await tester.pumpAndSettle();
+    expect(body(seen.lastWhere((r) => r.method == 'POST')), {
+      'event': 'deployment',
+      'commit': 'abc1234',
+      'image_digests': {'backend': digest},
+      'validated': true,
     });
   });
 }

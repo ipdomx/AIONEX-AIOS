@@ -194,14 +194,23 @@ class _OwnerSignInState extends ConsumerState<_OwnerSignIn> {
   }
 }
 
-/// The console's sections; each opens the generic resource screen (OC-0).
-class OwnerHome extends StatelessWidget {
+/// The console's sections, with a search box since there are many.
+class OwnerHome extends StatefulWidget {
   const OwnerHome({super.key, required this.owner});
   final AppUser owner;
 
   @override
+  State<OwnerHome> createState() => _OwnerHomeState();
+}
+
+class _OwnerHomeState extends State<OwnerHome> {
+  String _query = '';
+
+  @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final needle = _query.toLowerCase();
+    final domains = ownerDomains.where((d) => needle.isEmpty || d.title(l).toLowerCase().contains(needle) || d.id.contains(needle));
     return ListView(
       key: const Key('owner-home'),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
@@ -209,11 +218,16 @@ class OwnerHome extends StatelessWidget {
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const BrandMark(size: 40),
-          title: Text(owner.name),
-          subtitle: Text(owner.email),
+          title: Text(widget.owner.name),
+          subtitle: Text(widget.owner.email),
+        ),
+        TextField(
+          key: const Key('owner-home-search'),
+          decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: l.app_ownerPanelSearch),
+          onChanged: (value) => setState(() => _query = value.trim()),
         ),
         const Divider(),
-        for (final domain in ownerDomains)
+        for (final domain in domains)
           ListTile(
             key: Key('owner-domain-${domain.id}'),
             leading: Icon(domain.icon),
@@ -237,6 +251,15 @@ class OwnerResourcePage extends ConsumerStatefulWidget {
 
 class _OwnerResourcePageState extends ConsumerState<OwnerResourcePage> {
   bool _busy = false;
+  String _query = '';
+
+  bool _matches(OwnerItem item) {
+    if (_query.isEmpty) return true;
+    final needle = _query.toLowerCase();
+    return item.title.toLowerCase().contains(needle) ||
+        (item.status ?? '').toLowerCase().contains(needle) ||
+        item.fields.any((f) => f.value.toLowerCase().contains(needle));
+  }
 
   Future<void> _run(OwnerDomain domain, OwnerItem item, OwnerAction action) async {
     final l = AppLocalizations.of(context);
@@ -291,8 +314,13 @@ class _OwnerResourcePageState extends ConsumerState<OwnerResourcePage> {
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ),
+                    TextField(
+                      key: const Key('owner-resources-search'),
+                      decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: l.app_ownerPanelSearch),
+                      onChanged: (value) => setState(() => _query = value.trim()),
+                    ),
                     if (collection.items.isEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(l.app_ownerEmpty)),
-                    for (final item in collection.items)
+                    for (final item in collection.items.where(_matches))
                       Card(
                         key: Key('owner-item-${item.id}'),
                         child: ExpansionTile(
