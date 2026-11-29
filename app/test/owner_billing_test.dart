@@ -158,6 +158,8 @@ void main() {
     Object? body(RequestOptions r) => r.data is String ? jsonDecode(r.data as String) : r.data;
 
     Future<void> openTab(WidgetTester tester, String id) async {
+      await tester.ensureVisible(find.byKey(Key('billing-tab-$id')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(Key('billing-tab-$id')));
       await tester.pumpAndSettle();
     }
