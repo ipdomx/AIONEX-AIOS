@@ -281,6 +281,7 @@
   "app_notificationSettings": "Notification settings",
   "app_openAuthenticator": "Open in authenticator app",
   "app_ownerConsoleOnly": "This account signs in from the owner console only.",
+  "app_passkeyUnsupported": "This phone doesn't support passkeys, or no screen lock is set up.",
   "app_purchaseActive": "Your plan is active.",
   "app_purchaseFailed": "The purchase was not completed. If you were charged, use Restore purchases.",
   "app_purchaseInStoreApp": "Subscribing is available in the App Store and Google Play apps.",

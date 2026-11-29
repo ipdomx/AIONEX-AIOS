@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 import '../../core/api/api_exception.dart';
+import '../../core/auth/passkey_device.dart';
 import '../../core/auth/session_controller.dart';
 import '../../widgets/notice.dart';
 import '../account/account_repository.dart';
@@ -52,6 +53,8 @@ class AccountSecurityPage extends ConsumerWidget {
             ),
             const SizedBox(height: 20),
             _MfaSection(account: account),
+            const SizedBox(height: 20),
+            const _PasskeysSection(),
             const SizedBox(height: 20),
             _PasswordSection(account: account),
             const SizedBox(height: 20),
@@ -443,6 +446,141 @@ class _SessionsSection extends ConsumerWidget {
   }
 }
 
+
+/// Passkeys: sign in with the phone's fingerprint, face or screen lock (the
+/// website's PasskeyManager). Adding one needs a phone that supports them.
+class _PasskeysSection extends ConsumerStatefulWidget {
+  const _PasskeysSection();
+
+  @override
+  ConsumerState<_PasskeysSection> createState() => _PasskeysSectionState();
+}
+
+class _PasskeysSectionState extends ConsumerState<_PasskeysSection> {
+  final _name = TextEditingController();
+  bool _busy = false;
+  String? _message;
+  NoticeTone _tone = NoticeTone.info;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _say(String text, NoticeTone tone) => setState(() {
+        _message = text;
+        _tone = tone;
+      });
+
+  Future<void> _add() async {
+    final l = AppLocalizations.of(context);
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    try {
+      final name = _name.text.trim().isEmpty ? l.profile_passkeyDefaultName : _name.text.trim();
+      await ref.read(accountRepositoryProvider).addPasskey(ref.read(passkeyDeviceProvider), name);
+      _name.clear();
+      _say(l.profile_passkeyAdded, NoticeTone.success);
+      ref.invalidate(passkeysProvider);
+    } on PasskeyCancelled {
+      // Closed the system sheet: nothing to report.
+    } on Object {
+      _say(l.profile_passkeyAddError, NoticeTone.error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _delete(PasskeySummary passkey) async {
+    final l = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        content: Text(l.profile_passkeyDeleteConfirm(passkey.nickname)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(MaterialLocalizations.of(context).cancelButtonLabel)),
+          FilledButton(
+            key: const Key('passkey-delete-confirm'),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l.profile_deletePasskey),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await ref.read(accountRepositoryProvider).deletePasskey(passkey.id);
+      _say(l.profile_passkeyDeleted, NoticeTone.success);
+    } on Object {
+      _say(l.profile_passkeyDeleteError, NoticeTone.error);
+    }
+    ref.invalidate(passkeysProvider);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final supported = ref.watch(passkeysAvailableProvider).value ?? false;
+    final passkeys = ref.watch(passkeysProvider);
+    final format = DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag());
+    return _Section(
+      title: l.profile_passkeyTitle,
+      subtitle: l.profile_passkeyDescription,
+      children: [
+        passkeys.when(
+          loading: () => Text(l.profile_passkeyLoading),
+          error: (_, _) => Text(l.profile_passkeyLoadError),
+          data: (items) => items.isEmpty
+              ? Text(l.profile_passkeyEmpty, key: const Key('passkeys-empty'))
+              : Column(
+                  children: [
+                    for (final item in items)
+                      ListTile(
+                        key: Key('passkey-${item.id}'),
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.fingerprint),
+                        title: Text(item.nickname),
+                        subtitle: item.createdAt == null
+                            ? null
+                            : Text(l.profile_passkeyCreated(format.format(item.createdAt!.toLocal()))),
+                        trailing: IconButton(
+                          key: Key('passkey-delete-${item.id}'),
+                          tooltip: l.profile_deletePasskey,
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => _delete(item),
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+        const SizedBox(height: 12),
+        if (supported) ...[
+          TextField(
+            key: const Key('passkey-name'),
+            controller: _name,
+            enabled: !_busy,
+            maxLength: 80,
+            decoration: InputDecoration(labelText: l.profile_passkeyName, hintText: l.profile_passkeyNamePlaceholder),
+          ),
+          FilledButton.icon(
+            key: const Key('passkey-add'),
+            onPressed: _busy ? null : _add,
+            icon: const Icon(Icons.fingerprint),
+            label: Text(l.profile_addPasskey),
+          ),
+        ] else
+          Text(l.app_passkeyUnsupported, key: const Key('passkey-unsupported')),
+        if (_message != null) ...[
+          const SizedBox(height: 12),
+          Notice(key: const Key('passkey-message'), text: _message!, tone: _tone),
+        ],
+      ],
+    );
+  }
+}
 
 /// Permanent account deletion, asked again for the password (and MFA code).
 class _DeleteSection extends ConsumerStatefulWidget {

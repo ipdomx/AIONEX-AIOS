@@ -59,6 +59,15 @@ def _b64url_decode(value: str) -> bytes:
     return decoded
 
 
+def expected_origins() -> list[str]:
+    """The web origins plus the Android app's ``android:apk-key-hash`` origins."""
+    android = [
+        "android:apk-key-hash:" + _b64url_encode(bytes.fromhex(digest))
+        for digest in settings.PASSKEY_ANDROID_CERT_SHA256
+    ]
+    return [*settings.PASSKEY_ALLOWED_ORIGINS, *android]
+
+
 def canonical_credential_id(value: str) -> str:
     return _b64url_encode(_b64url_decode(value))
 
@@ -207,7 +216,7 @@ async def verify_registration(
             credential=credential,
             expected_challenge=challenge,
             expected_rp_id=settings.PASSKEY_RP_ID,
-            expected_origin=settings.PASSKEY_ALLOWED_ORIGINS,
+            expected_origin=expected_origins(),
             require_user_verification=True,
         )
     except (WebAuthnException, ValueError, TypeError) as exc:
@@ -306,7 +315,7 @@ async def verify_authentication(
             credential=credential,
             expected_challenge=challenge,
             expected_rp_id=settings.PASSKEY_RP_ID,
-            expected_origin=settings.PASSKEY_ALLOWED_ORIGINS,
+            expected_origin=expected_origins(),
             credential_public_key=_b64url_decode(row.public_key),
             credential_current_sign_count=row.sign_count,
             require_user_verification=True,

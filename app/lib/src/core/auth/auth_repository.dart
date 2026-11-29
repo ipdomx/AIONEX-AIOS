@@ -1,6 +1,7 @@
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
 import 'models.dart';
+import 'passkey_device.dart';
 
 /// The Super Owner signs in only through the private owner console.
 class OwnerConsoleOnlyException implements Exception {
@@ -44,6 +45,28 @@ class AuthRepository {
       retry: false,
     );
     throw SocialRegistrationRequired(SocialRegistration.fromJson(prepared));
+  }
+
+  /// Whether the owner has passkeys switched on (GET /auth/passkeys/public).
+  Future<bool> passkeysEnabled() async =>
+      (await _api.getJson('/auth/passkeys/public', auth: false))['enabled'] == true;
+
+  /// Passkey sign-in: the server's options, the phone's passkey sheet, then the
+  /// signed answer back. A passkey is already two factors, so no MFA code follows
+  /// (the website's rule too).
+  Future<LoginOutcome> passkeySignIn(PasskeyDevice device) async {
+    final ceremony = await _api.postJson('/auth/passkeys/authentication/options', body: const {}, auth: false, retry: false);
+    final publicKey = ceremony['public_key'];
+    final ceremonyId = ceremony['ceremony_id'];
+    if (publicKey is! Map || ceremonyId is! String) throw const FormatException('Passkey options are incomplete');
+    final credential = await device.use(publicKey.cast<String, Object?>());
+    final json = await _api.postJson(
+      '/auth/passkeys/authentication/verify',
+      body: {'ceremony_id': ceremonyId, 'credential': credential},
+      auth: false,
+      retry: false,
+    );
+    return _outcome(json);
   }
 
   Future<LoginOutcome> _outcome(Map<String, Object?> json) async {

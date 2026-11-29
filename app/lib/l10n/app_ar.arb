@@ -281,6 +281,7 @@
   "app_notificationSettings": "إعدادات الإشعارات",
   "app_openAuthenticator": "افتح في تطبيق المصادقة",
   "app_ownerConsoleOnly": "هذا الحساب يسجّل الدخول من لوحة المالك فقط.",
+  "app_passkeyUnsupported": "هذا الهاتف لا يدعم مفاتيح المرور، أو لم يتم إعداد قفل للشاشة.",
   "app_purchaseActive": "باقتك اتفعّلت.",
   "app_purchaseFailed": "الشراء ما اكتملش. لو اتخصم منك فلوس، استخدم «استرجاع المشتريات».",
   "app_purchaseInStoreApp": "الاشتراك متاح من تطبيق App Store وGoogle Play.",

@@ -53,6 +53,7 @@ def test_android_links_use_the_release_key_and_apple_needs_a_real_team_id(tmp_pa
     site.build(tmp_path)
     links = json.loads((tmp_path / ".well-known/assetlinks.json").read_text(encoding="utf-8"))
     assert links[0]["target"]["package_name"] == "net.vipe.aionex"
+    assert "delegate_permission/common.get_login_creds" in links[0]["relation"]
     assert links[0]["target"]["sha256_cert_fingerprints"] == [RELEASE_SHA256]
     apple = json.loads((tmp_path / ".well-known/apple-app-site-association").read_text(encoding="utf-8"))
     app_id = "5H3WDGA573.net.vipe.aionex"
@@ -86,3 +87,14 @@ def test_files_are_readable_by_the_nginx_worker_even_with_a_strict_umask(tmp_pat
 def test_redirects_stay_relative_behind_the_tunnel() -> None:
     conf = (Path(site.__file__).with_name("nginx-portal-static.conf")).read_text(encoding="utf-8")
     assert "absolute_redirect off;" in conf
+
+
+def test_the_live_gateway_serves_the_same_app_link_files() -> None:
+    import re
+
+    live = (ROOT / "web-dashboard/docker/nginx.conf").read_text(encoding="utf-8")
+    for name in ("assetlinks.json", "apple-app-site-association"):
+        match = re.search(r"location = /\.well-known/" + re.escape(name) + r" \{\s*default_type application/json;\s*return 200 '([^']+)';", live)
+        assert match, name
+        expected = json.loads((ROOT / "deploy/mobile/well-known" / name).read_text(encoding="utf-8"))
+        assert json.loads(match.group(1)) == expected

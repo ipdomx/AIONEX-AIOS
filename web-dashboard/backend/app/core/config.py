@@ -1307,6 +1307,14 @@ class Settings(BaseSettings):
         default=["https://vip-e.net", "https://www.vip-e.net"],
         validation_alias="PASSKEY_ALLOWED_ORIGINS",
     )
+    # The native Android app signs WebAuthn with an ``android:apk-key-hash:`` origin
+    # built from its signing certificate (the same key as assetlinks.json).
+    PASSKEY_ANDROID_CERT_SHA256: List[str] = Field(
+        default=[
+            "E5:F9:0E:46:83:83:11:25:AC:D2:75:9B:14:77:84:0E:47:82:2D:0B:3C:99:8A:23:57:32:B4:69:43:5E:DA:74"
+        ],
+        validation_alias="PASSKEY_ANDROID_CERT_SHA256",
+    )
     PASSKEY_CHALLENGE_TTL_SECONDS: int = Field(
         default=300,
         ge=60,
@@ -1572,6 +1580,16 @@ class Settings(BaseSettings):
         if not normalized_origins:
             raise ValueError("PASSKEY_ALLOWED_ORIGINS cannot be empty")
         self.PASSKEY_ALLOWED_ORIGINS = normalized_origins
+        android_hashes: list[str] = []
+        for raw_hash in self.PASSKEY_ANDROID_CERT_SHA256:
+            hex_digest = str(raw_hash).replace(":", "").strip().upper()
+            if len(hex_digest) != 64 or any(ch not in "0123456789ABCDEF" for ch in hex_digest):
+                raise ValueError(
+                    "PASSKEY_ANDROID_CERT_SHA256 must contain SHA-256 certificate fingerprints"
+                )
+            if hex_digest not in android_hashes:
+                android_hashes.append(hex_digest)
+        self.PASSKEY_ANDROID_CERT_SHA256 = android_hashes
         return self
 
     @field_validator("PORTAL_PUBLIC_API_ORIGIN")
