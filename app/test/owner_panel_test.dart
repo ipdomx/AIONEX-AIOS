@@ -46,7 +46,7 @@ final _responses = <(String, String), Object?>{
       },
     },
   },
-  ('PATCH', '/owner/3d'): {'policy': {}},
+  ('PATCH', '/owner/3d'): {'policy': <String, Object?>{}},
   ('GET', '/owner/identity-media'): {
     'pending_requests': [
       {'request_id': 'req-1', 'user_id': 'u-1', 'user_email': 'a@b.com', 'operation': 'voice_clone', 'review_status': 'pending'},

@@ -35,7 +35,7 @@ class OwnerField {
 
 /// One owner command's form; it returns every field's text, or null when cancelled.
 class OwnerFormDialog extends StatefulWidget {
-  const OwnerFormDialog({required this.title, required this.fields, this.message, this.confirm});
+  const OwnerFormDialog({super.key, required this.title, required this.fields, this.message, this.confirm});
   final String title;
   final List<OwnerField> fields;
   final String? message;
