@@ -240,26 +240,11 @@ class _OwnerResourcePageState extends ConsumerState<OwnerResourcePage> {
 
   Future<void> _run(OwnerDomain domain, OwnerItem item, OwnerAction action) async {
     final l = AppLocalizations.of(context);
-    final reason = TextEditingController();
-    final ok = await showDialog<bool>(
+    final text = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(l.app_ownerConfirm(action.label(l), item.title)),
-          if (action.asksReason) ...[
-            const SizedBox(height: 12),
-            TextField(key: const Key('owner-reason'), controller: reason, decoration: InputDecoration(labelText: l.app_ownerReason)),
-          ],
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(MaterialLocalizations.of(context).cancelButtonLabel)),
-          FilledButton(key: const Key('owner-confirm'), onPressed: () => Navigator.pop(context, true), child: Text(action.label(l))),
-        ],
-      ),
+      builder: (context) => _ConfirmAction(message: l.app_ownerConfirm(action.label(l), item.title), action: action),
     );
-    final text = reason.text.trim();
-    reason.dispose();
-    if (ok != true || !mounted) return;
+    if (text == null || !mounted) return;
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -339,6 +324,48 @@ class _OwnerResourcePageState extends ConsumerState<OwnerResourcePage> {
                 ),
               ),
             ),
+    );
+  }
+}
+
+/// Confirms a command; returns the optional reason, or null when cancelled.
+class _ConfirmAction extends StatefulWidget {
+  const _ConfirmAction({required this.message, required this.action});
+  final String message;
+  final OwnerAction action;
+
+  @override
+  State<_ConfirmAction> createState() => _ConfirmActionState();
+}
+
+class _ConfirmActionState extends State<_ConfirmAction> {
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return AlertDialog(
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(widget.message),
+        if (widget.action.asksReason) ...[
+          const SizedBox(height: 12),
+          TextField(key: const Key('owner-reason'), controller: _reason, decoration: InputDecoration(labelText: l.app_ownerReason)),
+        ],
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(MaterialLocalizations.of(context).cancelButtonLabel)),
+        FilledButton(
+          key: const Key('owner-confirm'),
+          onPressed: () => Navigator.pop(context, _reason.text.trim()),
+          child: Text(widget.action.label(l)),
+        ),
+      ],
     );
   }
 }
