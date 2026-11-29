@@ -129,7 +129,7 @@ extension OwnerJson on Map<String, Object?> {
   String text(String key) => switch (this[key]) { null => '', final String s => s, final v => v.toString() };
   int integer(String key) => switch (this[key]) { final num n => n.toInt(), final String s => int.tryParse(s) ?? 0, _ => 0 };
   bool flag(String key) => this[key] == true;
-  Map<String, Object?> child(String key) => switch (this[key]) { final Map m => m.cast<String, Object?>(), _ => const {} };
+  Map<String, Object?> child(String key) => switch (this[key]) { final Map<Object?, Object?> m => m.cast<String, Object?>(), _ => const {} };
   List<Map<String, Object?>> rows(String key) => [
         for (final row in (this[key] is List ? this[key] as List : const []))
           if (row is Map) row.cast<String, Object?>(),
