@@ -18,3 +18,6 @@ lib/l10n/generated/
 key.properties
 *.p12
 *.mobileprovision
+
+# EAS reads custom builds from here; the build server copies tool/eas/*.yml in (see tool/eas/README.md).
+.eas/

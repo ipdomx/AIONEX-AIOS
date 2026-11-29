@@ -4,7 +4,7 @@ publish_to: "none"
 
 # Store version and build number. The build number must increase for every
 # upload to Google Play or the App Store.
-version: 0.1.0+1
+version: 1.0.0+1
 
 environment:
   sdk: ^3.12.0

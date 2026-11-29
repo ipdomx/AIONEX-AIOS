@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "AIONEX AIOS",
+    "slug": "aionex-aios",
+    "owner": "sholif",
+    "version": "1.0.0",
+    "ios": {
+      "bundleIdentifier": "net.vipe.aionex"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "f18185e1-fbd1-482d-aba6-18eec30f46b5"
+      }
+    }
+  }
+}
