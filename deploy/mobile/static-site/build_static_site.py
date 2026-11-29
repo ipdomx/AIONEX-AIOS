@@ -177,6 +177,9 @@ def build(output: Path, *, apple_association: Path | None = None) -> list[str]:
     for name in ("tencent-hunyuan-3d-2.1-license.txt", "triposr-mit-license.txt"):
         write(f"legal/{name}", (LICENSES / name).read_text(encoding="utf-8"))
     write(".well-known/assetlinks.json", (WELL_KNOWN / "assetlinks.json").read_text(encoding="utf-8"))
+    if apple_association is None and (WELL_KNOWN / "apple-app-site-association").exists():
+        # Generated from the real Team ID with scripts/mobile/generate_apple_association.py.
+        apple_association = WELL_KNOWN / "apple-app-site-association"
     if apple_association is not None:
         text = apple_association.read_text(encoding="utf-8")
         if "REPLACE_WITH" in text:
