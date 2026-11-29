@@ -24,11 +24,26 @@ android {
         versionName = flutter.versionName
     }
 
+    // N-11: the store key never enters git. The build server passes it through the
+    // environment (the same release key as vip-e.net/.well-known/assetlinks.json);
+    // without it (CI, laptops) release builds stay debug-signed and only for testing.
+    val storeFilePath = System.getenv("AIONEX_ANDROID_KEYSTORE")
+    val releaseKey = storeFilePath?.let { file(it) }?.takeIf { it.isFile }
+    signingConfigs {
+        if (releaseKey != null) {
+            create("release") {
+                storeFile = releaseKey
+                storePassword = System.getenv("AIONEX_ANDROID_STORE_PASSWORD")
+                keyAlias = System.getenv("AIONEX_ANDROID_KEY_ALIAS") ?: "aionex"
+                keyPassword = System.getenv("AIONEX_ANDROID_KEY_PASSWORD")
+                    ?: System.getenv("AIONEX_ANDROID_STORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Store signing arrives with N-11 (the key never enters git). Until
-            // then release builds are debug-signed and only for testing.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             // R8: shrink and obfuscate the Java/Kotlin side (Dart is obfuscated by
             // `flutter build --obfuscate`).
             isMinifyEnabled = true
