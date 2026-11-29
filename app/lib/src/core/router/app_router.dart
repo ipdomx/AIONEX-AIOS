@@ -19,6 +19,7 @@ import '../../features/home/home_shell.dart';
 import '../../features/info/info_pages.dart';
 import '../../features/notifications/notification_settings_page.dart';
 import '../../features/notifications/notifications.dart';
+import '../../features/owner/owner_pages.dart';
 import '../../features/profile/account_security_page.dart';
 import '../../features/profile/profile_page.dart';
 import '../../features/projects/project_execution.dart';
@@ -45,6 +46,9 @@ String? redirectFor(AsyncValue<SessionState> session, Uri uri) {
   if (location == '/reset-password') return null;
   // About, contact, terms, privacy and data deletion are public, as on the website.
   if (location.startsWith('/info/')) return null;
+  // Owner mode has its own two-layer gate (Cloudflare Access + owner account),
+  // independent of whether an app user is signed in.
+  if (location == '/owner' || location.startsWith('/owner/')) return null;
   final onAuth = location == '/login' || location.startsWith('/login/');
   final from = _safeFrom(uri.queryParameters['from']);
   String withFrom(String target) {
@@ -81,6 +85,11 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) => redirectFor(ref.read(sessionProvider), state.uri),
     routes: [
       GoRoute(path: '/splash', builder: (context, state) => const SplashPage()),
+      GoRoute(path: '/owner', builder: (context, state) => const SecureScreen(child: OwnerGatePage())),
+      GoRoute(
+        path: '/owner/r/:domain',
+        builder: (context, state) => SecureScreen(child: OwnerResourcePage(domainId: state.pathParameters['domain']!)),
+      ),
       GoRoute(path: '/info/about', builder: (context, state) => const AboutPage()),
       GoRoute(path: '/info/contact', builder: (context, state) => const ContactPage()),
       GoRoute(path: '/info/terms', builder: (context, state) => const LegalPage(kind: 'terms')),

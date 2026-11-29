@@ -19,15 +19,16 @@ abstract interface class SessionStore {
 SessionStore createSessionStore() => kIsWeb ? CookieSessionStore() : SecureSessionStore();
 
 class SecureSessionStore implements SessionStore {
-  SecureSessionStore({FlutterSecureStorage? storage})
-      : _storage = storage ??
+  SecureSessionStore({FlutterSecureStorage? storage, String refreshKey = 'aionex.refresh_token'})
+      : _refreshKey = refreshKey,
+        _storage = storage ??
             const FlutterSecureStorage(
               aOptions: AndroidOptions(resetOnError: true),
               // ThisDeviceOnly: never synced to iCloud or restored onto another phone.
               iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device),
             );
 
-  static const _refreshKey = 'aionex.refresh_token';
+  final String _refreshKey;
   final FlutterSecureStorage _storage;
   String? _accessToken;
 
