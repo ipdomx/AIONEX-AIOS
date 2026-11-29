@@ -53,8 +53,8 @@ class CloudflareAccess {
     Dio? http,
     FlutterSecureStorage? storage,
     Future<bool> Function(Uri url)? openBrowser,
-    Duration pollInterval = const Duration(seconds: 2),
-    int pollAttempts = 150,
+    this.pollInterval = const Duration(seconds: 2),
+    this.pollAttempts = 150,
   })  : _http = http ??
             Dio(BaseOptions(
               connectTimeout: const Duration(seconds: 15),
@@ -68,9 +68,7 @@ class CloudflareAccess {
               aOptions: AndroidOptions(resetOnError: true),
               iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device),
             ),
-        _openBrowser = openBrowser ?? ((url) => launchUrl(url, mode: LaunchMode.inAppBrowserView)),
-        _pollInterval = pollInterval,
-        _pollAttempts = pollAttempts;
+        _openBrowser = openBrowser ?? ((url) => launchUrl(url, mode: LaunchMode.inAppBrowserView));
 
   static const _key = 'aionex.owner.cf_access_token';
   static const transferStore = 'https://login.cloudflareaccess.org/transfer/';
@@ -78,8 +76,8 @@ class CloudflareAccess {
   final Dio _http;
   final FlutterSecureStorage _storage;
   final Future<bool> Function(Uri url) _openBrowser;
-  final Duration _pollInterval;
-  final int _pollAttempts;
+  final Duration pollInterval;
+  final int pollAttempts;
   AccessToken? _token;
 
   /// The current token, or null when Access needs a new sign-in.
@@ -141,7 +139,7 @@ class CloudflareAccess {
     final secret = PrivateKey.generate();
     final publicKey = base64Url.encode(secret.publicKey.asTypedList);
     if (!await _openBrowser(loginUrl(aud, publicKey))) throw const AccessLoginFailed('browser');
-    for (var i = 0; i < _pollAttempts; i++) {
+    for (var i = 0; i < pollAttempts; i++) {
       final response = await _http.get<String>('$transferStore$publicKey');
       final status = response.statusCode ?? 0;
       if (status >= 500) throw AccessLoginFailed('transfer-$status');
@@ -152,7 +150,7 @@ class CloudflareAccess {
         await _storage.write(key: _key, value: token.value);
         return _token = token;
       }
-      await Future<void>.delayed(_pollInterval);
+      await Future<void>.delayed(pollInterval);
     }
     throw const AccessLoginFailed('timeout');
   }
