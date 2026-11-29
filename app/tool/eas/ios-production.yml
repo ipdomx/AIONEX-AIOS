@@ -1,0 +1,39 @@
+# N-11: the iPhone store build of the Flutter app on Expo's macOS builders (the owner's
+# Expo account «sholif», the same way sholif builds). Expo is only the Mac + signing:
+# Flutter is installed at the version the app is tested with, writes the Xcode settings
+# (obfuscated, Firebase values from the secret AIONEX_IOS_DART_DEFINES), then Expo signs
+# with the team's distribution certificate and builds the .ipa with fastlane.
+build:
+  name: AIONEX AIOS iOS store build (Flutter)
+  steps:
+    - eas/checkout
+    - run:
+        name: Install Flutter 3.44.0
+        command: |
+          git clone --quiet --depth 1 --branch 3.44.0 https://github.com/flutter/flutter.git "$HOME/flutter"
+          set-env PATH "$HOME/flutter/bin:$PATH"
+    - run:
+        name: Flutter Xcode settings
+        command: |
+          flutter config --no-analytics >/dev/null
+          flutter --version
+          test -n "$AIONEX_IOS_DART_DEFINES" || { echo "AIONEX_IOS_DART_DEFINES is missing"; exit 1; }
+          printf '%s' "$AIONEX_IOS_DART_DEFINES" > "$HOME/defines-ios.json"
+          flutter pub get
+          flutter build ios --release --config-only --no-codesign \
+            --obfuscate --split-debug-info="$HOME/aionex-symbols" \
+            --build-number="$(date -u +%y%m%d%H%M)" \
+            --dart-define-from-file="$HOME/defines-ios.json"
+          rm -f "$HOME/defines-ios.json"
+          # Flutter 3.44 resolves plugins with Swift Package Manager; CocoaPods only if a plugin still needs it.
+          if [ -f ios/Podfile ]; then (cd ios && pod install); fi
+    - eas/resolve_apple_team_id_from_credentials:
+        id: resolve_apple_team_id_from_credentials
+    - eas/configure_ios_credentials
+    - eas/generate_gymfile_from_template:
+        inputs:
+          credentials: ${ eas.job.secrets.buildCredentials }
+          scheme: Runner
+          build_configuration: Release
+    - eas/run_fastlane
+    - eas/find_and_upload_build_artifacts

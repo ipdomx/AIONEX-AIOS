@@ -1,0 +1,11 @@
+/build/
+.dart_tool/
+.idea/
+android/
+web/
+test/
+ios/Pods/
+ios/.symlinks/
+ios/Flutter/Generated.xcconfig
+ios/Flutter/flutter_export_environment.sh
+node_modules/

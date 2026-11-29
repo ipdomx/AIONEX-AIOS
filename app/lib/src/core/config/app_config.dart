@@ -16,7 +16,7 @@ class AppConfig {
 
   factory AppConfig.fromEnvironment() {
     const raw = String.fromEnvironment('AIONEX_API_BASE', defaultValue: _defaultApiBase);
-    const version = String.fromEnvironment('AIONEX_APP_VERSION', defaultValue: '0.1.0');
+    const version = String.fromEnvironment('AIONEX_APP_VERSION', defaultValue: '1.0.0');
     return AppConfig(apiBaseUrl: parseApiBase(raw, allowInsecureLocal: kDebugMode), appVersion: version);
   }
 }
