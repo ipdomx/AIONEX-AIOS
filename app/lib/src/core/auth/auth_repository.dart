@@ -8,11 +8,25 @@ class OwnerConsoleOnlyException implements Exception {
   const OwnerConsoleOnlyException();
 }
 
+/// Someone other than the Super Owner tried the owner console.
+class NotOwnerException implements Exception {
+  const NotOwnerException();
+}
+
 /// Sign-in, session restore and sign-out against /api/v1/auth.
+///
+/// With [ownerConsole] the same calls run on the private control-plane channel
+/// and accept only the Super Owner (the public app accepts everyone else).
 class AuthRepository {
-  AuthRepository(this._api);
+  AuthRepository(this._api, {this.ownerConsole = false});
 
   final ApiClient _api;
+  final bool ownerConsole;
+
+  void _checkRole(AppUser user) {
+    if (ownerConsole && !user.isSuperOwner) throw const NotOwnerException();
+    if (!ownerConsole && user.isSuperOwner) throw const OwnerConsoleOnlyException();
+  }
 
   Future<LoginOutcome> login(String email, String password) async {
     final json = await _api.postForm('/auth/login', {'username': email.trim(), 'password': password});
@@ -117,9 +131,11 @@ class AuthRepository {
 
   Future<AppUser> currentUser() async {
     final user = AppUser.fromJson(await _api.getJson('/auth/me'));
-    if (user.isSuperOwner) {
+    try {
+      _checkRole(user);
+    } on Object {
       await _api.store.clear();
-      throw const OwnerConsoleOnlyException();
+      rethrow;
     }
     return user;
   }
@@ -142,9 +158,11 @@ class AuthRepository {
   }
 
   Future<AppUser> _accept(SessionGrant grant) async {
-    if (grant.user.isSuperOwner) {
+    try {
+      _checkRole(grant.user);
+    } on Object {
       await _api.store.clear();
-      throw const OwnerConsoleOnlyException();
+      rethrow;
     }
     await _api.store.save(accessToken: grant.accessToken, refreshToken: grant.refreshToken);
     return grant.user;

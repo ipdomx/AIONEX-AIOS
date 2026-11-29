@@ -22,9 +22,12 @@ class ApiClient {
     required this.store,
     HttpClientAdapter? adapter,
     List<int>? trustedRoots,
+    Uri? baseUrl,
+    String channel = 'public',
+    Map<String, String> Function()? requestHeaders,
   })  : _dio = Dio(
           BaseOptions(
-            baseUrl: config.apiBaseUrl.toString(),
+            baseUrl: (baseUrl ?? config.apiBaseUrl).toString(),
             connectTimeout: const Duration(seconds: 15),
             sendTimeout: const Duration(seconds: 30),
             receiveTimeout: const Duration(seconds: 60),
@@ -36,12 +39,19 @@ class ApiClient {
               // console) explicitly. The browser's Origin already says it on the web,
               // and extra headers there would fail the backend's CORS allow-list.
               if (!kIsWeb) ...{
-                'X-AIOS-Auth-Channel': 'public',
+                'X-AIOS-Auth-Channel': channel,
                 'X-AIOS-Client': 'aionex-app/${config.appVersion}',
               },
             },
           ),
         ) {
+    if (requestHeaders != null) {
+      // Added to every call, the session refresh included (the owner console's Cloudflare Access token).
+      _dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
+        options.headers.addAll(requestHeaders());
+        handler.next(options);
+      }));
+    }
     final platformAdapter = adapter ?? createPlatformAdapter(trustedRoots: trustedRoots);
     if (platformAdapter != null) {
       _dio.httpClientAdapter = platformAdapter;

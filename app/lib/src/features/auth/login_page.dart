@@ -160,7 +160,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           key: _formKey,
           child: FormColumn(
             children: [
-              const Center(child: BrandMark()),
+              Center(
+                // Owner mode: a long press opens its own two-layer gate (Cloudflare Access, then the owner account).
+                child: GestureDetector(
+                  key: const Key('login-brand'),
+                  onLongPress: () => context.push('/owner'),
+                  child: const BrandMark(),
+                ),
+              ),
               const SizedBox(height: 24),
               Text(l.auth_loginTitle, textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
               const SizedBox(height: 8),

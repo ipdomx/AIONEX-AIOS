@@ -19,7 +19,7 @@ abstract interface class SessionStore {
 SessionStore createSessionStore() => kIsWeb ? CookieSessionStore() : SecureSessionStore();
 
 class SecureSessionStore implements SessionStore {
-  SecureSessionStore({FlutterSecureStorage? storage})
+  SecureSessionStore({FlutterSecureStorage? storage, this.refreshKey = 'aionex.refresh_token'})
       : _storage = storage ??
             const FlutterSecureStorage(
               aOptions: AndroidOptions(resetOnError: true),
@@ -27,7 +27,8 @@ class SecureSessionStore implements SessionStore {
               iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device),
             );
 
-  static const _refreshKey = 'aionex.refresh_token';
+  /// The keychain entry; owner mode keeps its own.
+  final String refreshKey;
   final FlutterSecureStorage _storage;
   String? _accessToken;
 
@@ -40,7 +41,7 @@ class SecureSessionStore implements SessionStore {
   @override
   Future<String?> readRefreshToken() async {
     try {
-      return await _storage.read(key: _refreshKey);
+      return await _storage.read(key: refreshKey);
     } on Exception {
       // A corrupted keystore entry must not trap the user: treat it as signed out.
       return null;
@@ -50,14 +51,14 @@ class SecureSessionStore implements SessionStore {
   @override
   Future<void> save({required String accessToken, required String refreshToken}) async {
     _accessToken = accessToken;
-    await _storage.write(key: _refreshKey, value: refreshToken);
+    await _storage.write(key: refreshKey, value: refreshToken);
   }
 
   @override
   Future<void> clear() async {
     _accessToken = null;
     try {
-      await _storage.delete(key: _refreshKey);
+      await _storage.delete(key: refreshKey);
     } on Exception {
       // Nothing left to protect if the entry cannot be read either.
     }

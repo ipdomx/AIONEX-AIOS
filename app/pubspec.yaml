@@ -38,6 +38,7 @@ dependencies:
   in_app_purchase_storekit: ^0.4.17
   file_picker: ^13.4.1
   passkeys: ^2.24.2
+  pinenacl: ^0.6.0
 
 dev_dependencies:
   flutter_test:
