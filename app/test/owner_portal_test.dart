@@ -140,7 +140,7 @@ void main() {
     final put = seen.lastWhere((r) => r.method == 'PUT');
     final sent = (put.data is String ? jsonDecode(put.data as String) : put.data) as Map;
     final config = sent['configuration'] as Map;
-    final content = (((config['pages'] as Map)['about'] as Map)['sections'] as List).first['content'] as Map;
+    final content = ((((config['pages'] as Map)['about'] as Map)['sections'] as List).first as Map)['content'] as Map;
     expect(content['body'], {'en': 'New body', 'ar': 'نص قديم'});
     expect((content['items'] as List).length, 2);
     expect(((content['items'] as List)[1] as Map)['title'], {'ar': '', 'en': 'Two', 'fr': '', 'de': '', 'es': '', 'tr': ''});
