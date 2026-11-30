@@ -196,8 +196,8 @@ void main() {
       expect(login.headers['cf-access-token'], 'cf-jwt');
       expect(login.headers['X-AIOS-Auth-Channel'], 'private');
 
-      await tester.scrollUntilVisible(find.byKey(const Key('owner-domain-incidents')), 200,
-          scrollable: find.byType(Scrollable).first);
+      await tester.enterText(find.byKey(const Key('owner-home-search')), 'incid');
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('owner-domain-incidents')));
       await tester.pumpAndSettle();
       expect(find.text('API latency'), findsOneWidget);
