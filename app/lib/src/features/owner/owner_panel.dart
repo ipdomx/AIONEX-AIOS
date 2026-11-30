@@ -291,7 +291,7 @@ class _OwnerPanelPageState extends ConsumerState<OwnerPanelPage> {
     if (command.prefetch != null) {
       try {
         final fetched = await repo.load(panelPath(command.prefetch!, row));
-        source = fetched.length == 1 && fetched['items'] is List<Object?>
+        source = fetched['_array'] == true
             ? {...row, '_options': fetched['items']}
             : {...row, ...fetched};
       } on ApiException catch (error) {
@@ -378,7 +378,7 @@ class _OwnerPanelPageState extends ConsumerState<OwnerPanelPage> {
   Widget _values(PanelRow map) {
     final lines = <String>[
       for (final e in map.entries)
-        if (_isScalar(e.value) && e.key != '_key')
+        if (_isScalar(e.value) && !e.key.startsWith('_'))
           '${e.key}: ${panelScalar(e.value)}'
         else if (e.value is Map<String, Object?>)
           for (final inner in (e.value! as Map<String, Object?>).entries)
