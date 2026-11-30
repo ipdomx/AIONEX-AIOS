@@ -203,8 +203,10 @@ class BillingPage extends ConsumerWidget {
         ) ==
         true;
 
-    // Apple does not allow links to outside payment pages in the iOS app.
-    final showPortal = defaultTargetPlatform != TargetPlatform.iOS || kIsWeb;
+    // Neither Apple nor Google Play allows links to outside payment pages in a
+    // store app, so the Stripe portal is offered on the web build only. Cancel,
+    // resume and saved cards stay in the app on both phones alike.
+    const showPortal = kIsWeb;
 
     return Scaffold(
       appBar: AppBar(

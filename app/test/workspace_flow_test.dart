@@ -118,6 +118,24 @@ void main() {
     expect(find.text('Launch site'), findsOneWidget);
   });
 
+  testWidgets('the projects page shows the program status and plan quota like the website', (tester) async {
+    final container = await pumpSignedIn(tester, {
+      'GET /capabilities/phase36': (_) => jsonBody(200, {
+            'current_batch': 'P36-4',
+            'minimum_concurrent_users': 1000,
+            'production_ready_capabilities': 12,
+            'total_capabilities': 20,
+          }),
+    });
+    await go(tester, container, '/projects');
+    expect(find.byKey(const Key('projects-phase36')), findsOneWidget);
+    expect(find.text('P36-4'), findsOneWidget);
+    expect(find.text('12/20'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('quota-projects')), matching: find.text('1 / 3')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('quota-messages')), matching: find.text('90')), findsOneWidget);
+    expect(find.text('Launch site'), findsOneWidget);
+  });
+
   testWidgets('a project is created in the only workspace', (tester) async {
     Object? sent;
     final container = await pumpSignedIn(tester, {
