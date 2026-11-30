@@ -117,6 +117,28 @@ final _responses = <(String, String), Object?>{
     {'id': 'rc-1', 'version': '1.4.0', 'status': 'ready', 'closed': false},
   ],
   ('POST', '/owner/releases/rc-1/evidence'): {'id': 'ev-1'},
+  ('GET', '/tasks'): [
+    {'id': 't-1', 'title': 'Ship billing', 'status': 'review', 'priority': 'high'},
+  ],
+  ('GET', '/projects'): [
+    {'id': 'p-1', 'name': 'Launch', 'workspace_id': 'w-1'},
+  ],
+  ('POST', '/tasks'): {'id': 't-2'},
+  ('POST', '/tasks/t-1/transition'): {'id': 't-1', 'status': 'done'},
+  ('GET', '/users'): [
+    {'id': 'u-5', 'email': 'ops@acme.com', 'name': 'Ops', 'status': 'active'},
+  ],
+  ('GET', '/teams'): <Object>[],
+  ('GET', '/roles'): <Object>[],
+  ('GET', '/permissions/catalogue'): [
+    {'id': 'projects.read', 'name': 'Read projects'},
+    {'id': 'projects.write', 'name': 'Write projects'},
+  ],
+  ('POST', '/roles'): {'id': 'r-1'},
+  ('GET', '/settings'): {'profile': {'email': 'owner@vip-e.net'}},
+  ('GET', '/auth/mfa/status'): {'enabled': true},
+  ('GET', '/settings/sessions'): <Object>[],
+  ('POST', '/settings/password'): {'message': 'ok'},
 };
 
 Future<List<RequestOptions>> start(WidgetTester tester, String location) async {
@@ -343,5 +365,64 @@ void main() {
       'image_digests': {'backend': digest},
       'validated': true,
     });
+  });
+
+  testWidgets('tasks: a task is created against a project and a review is approved', (tester) async {
+    final seen = await start(tester, '/owner/p/tasks');
+    await tester.tap(find.byKey(const Key('panel-top-create')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('billing-field-title')), 'Write tests');
+    await tester.tap(find.byKey(const Key('billing-field-project_id')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Launch').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('billing-field-tags')), 'qa, app');
+    await tester.tap(find.byKey(const Key('billing-submit')));
+    await tester.pumpAndSettle();
+    expect(body(seen.lastWhere((r) => r.method == 'POST' && r.uri.path.endsWith('/tasks'))), {
+      'title': 'Write tests',
+      'description': null,
+      'priority': 'medium',
+      'project_id': 'p-1',
+      'workspace_id': 'w-1',
+      'tags': ['qa', 'app'],
+    });
+
+    await tester.tap(find.byKey(const Key('panel-row-t-1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('panel-t-1-start')), findsNothing);
+    await tester.tap(find.byKey(const Key('panel-t-1-approve')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('billing-submit')));
+    await tester.pumpAndSettle();
+    expect(body(seen.lastWhere((r) => r.uri.path.endsWith('/transition'))), {'action': 'approve', 'reason': 'approve'});
+  });
+
+  testWidgets('identity: a role is created with permissions picked from the catalogue', (tester) async {
+    final seen = await start(tester, '/owner/p/identity');
+    await tester.tap(find.byKey(const Key('panel-top-role')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('billing-field-name')), 'Reviewer');
+    await tester.tap(find.byKey(const Key('billing-field-permissions-projects.read')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('billing-submit')));
+    await tester.pumpAndSettle();
+    expect(body(seen.lastWhere((r) => r.uri.path.endsWith('/roles') && r.method == 'POST')),
+        {'name': 'Reviewer', 'permissions': ['projects.read']});
+  });
+
+  testWidgets('my account: the password change keeps both passwords hidden', (tester) async {
+    final seen = await start(tester, '/owner/p/my-account');
+    await tester.tap(find.byKey(const Key('panel-top-password')));
+    await tester.pumpAndSettle();
+    final field = tester.widget<EditableText>(
+        find.descendant(of: find.byKey(const Key('billing-field-new_password')), matching: find.byType(EditableText)));
+    expect(field.obscureText, isTrue);
+    await tester.enterText(find.byKey(const Key('billing-field-current_password')), 'old-passphrase-1');
+    await tester.enterText(find.byKey(const Key('billing-field-new_password')), 'new-long-passphrase-2');
+    await tester.tap(find.byKey(const Key('billing-submit')));
+    await tester.pumpAndSettle();
+    expect(body(seen.lastWhere((r) => r.uri.path.endsWith('/settings/password'))),
+        {'current_password': 'old-passphrase-1', 'new_password': 'new-long-passphrase-2'});
   });
 }

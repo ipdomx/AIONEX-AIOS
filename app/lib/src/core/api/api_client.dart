@@ -190,6 +190,15 @@ class ApiClient {
   }
 
   /// For endpoints that answer with a JSON array.
+  /// A GET whose answer may be an object or a list: a list comes back as `{"items": [...]}`.
+  Future<Map<String, Object?>> getAny(String path, {Map<String, Object?>? query}) async {
+    final response = await _send(_Call(path, 'GET', query: query), auth: true, retry: true);
+    final data = response.data;
+    if (data is List) return {'items': data.cast<Object?>()};
+    if (data is Map) return data.cast<String, Object?>();
+    throw ApiException(failure: ApiFailure.unknown, message: 'Unexpected answer', statusCode: response.statusCode);
+  }
+
   Future<List<Object?>> getList(String path, {Map<String, Object?>? query}) async {
     final response = await _send(_Call(path, 'GET', query: query), auth: true, retry: true);
     final data = response.data;

@@ -153,12 +153,12 @@ class PanelRepository {
   final ApiClient _api;
 
   /// A GET that answers a list is wrapped as `{"items": [...]}`.
-  Future<PanelRow> load(String path, {bool list = false}) async =>
-      list ? {'items': await _api.getList(path)} : await _api.getJson(path);
+  Future<PanelRow> load(String path, {bool list = false}) => _api.getAny(path);
 
   Future<PanelRow> send(String method, String path, Object? body) async {
     final payload = body ?? const <String, Object?>{};
     return switch (method) {
+      'GET' => load(path),
       'PUT' => _api.putJson(path, body: payload),
       'PATCH' => _api.patchJson(path, body: payload),
       'DELETE' => _api.deleteJson(path),
@@ -290,7 +290,10 @@ class _OwnerPanelPageState extends ConsumerState<OwnerPanelPage> {
     var source = row;
     if (command.prefetch != null) {
       try {
-        source = {...row, ...await repo.load(panelPath(command.prefetch!, row))};
+        final fetched = await repo.load(panelPath(command.prefetch!, row));
+        source = fetched.length == 1 && fetched['items'] is List<Object?>
+            ? {...row, '_options': fetched['items']}
+            : {...row, ...fetched};
       } on ApiException catch (error) {
         messenger.showSnackBar(SnackBar(content: Text(l.app_ownerActionFailed(error.message))));
         return;
@@ -393,7 +396,7 @@ class _OwnerPanelPageState extends ConsumerState<OwnerPanelPage> {
   Widget _section(PanelSection section, PanelRow snapshot) {
     final l = AppLocalizations.of(context);
     Widget body(PanelRow source) {
-      final value = section.path == null ? panelAt(snapshot, section.keyPath) : panelAt(source, section.keyPath.isEmpty ? const ['items'] : section.keyPath);
+      final value = section.path == null ? panelAt(snapshot, section.keyPath) : (section.keyPath.isEmpty ? (source['items'] ?? source) : panelAt(source, section.keyPath));
       final all = panelRows(value);
       final rows = all.where(_matches).toList();
       if (all.isEmpty && value is Map<String, Object?> && value.isNotEmpty) {
