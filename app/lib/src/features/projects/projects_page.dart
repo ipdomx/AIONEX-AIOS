@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
+import '../../core/providers.dart';
 import '../../widgets/async_view.dart';
 import '../../widgets/notice.dart';
 import '../auth/password_recovery_pages.dart';
@@ -26,6 +27,66 @@ String priorityLabel(AppLocalizations l, String priority) => switch (priority) {
       _ => l.projects_priorityValue_medium,
     };
 
+/// The program status the website shows above the projects (`/capabilities/phase36`, public).
+final phase36Provider = FutureProvider.autoDispose<Map<String, Object?>>(
+  (ref) => ref.watch(apiClientProvider).getJson('/capabilities/phase36', auth: false),
+);
+
+/// The same overview the website shows above the list: program status and plan quota.
+class _ProjectsOverview extends ConsumerWidget {
+  const _ProjectsOverview();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final phase = ref.watch(phase36Provider).value;
+    final quota = ref.watch(quotaProvider).value;
+    Widget tile(String value, String label, String key) => Expanded(
+          child: Card(
+            key: Key(key),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(children: [
+                Text(value, style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
+                const SizedBox(height: 4),
+                Text(label, style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
+              ]),
+            ),
+          ),
+        );
+    String n(Object? v) => v is num ? v.toInt().toString() : (v == null ? '—' : '$v');
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (phase != null)
+        Card(
+          key: const Key('projects-phase36'),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(l.projects_phase36Title, style: theme.textTheme.labelLarge),
+              const SizedBox(height: 6),
+              Text(l.projects_phase36Description, style: theme.textTheme.bodySmall),
+              const SizedBox(height: 8),
+              Row(children: [
+                tile(n(phase['current_batch']), l.projects_phase36CurrentBatch, 'phase36-batch'),
+                tile(n(phase['minimum_concurrent_users']), l.projects_phase36MinScale, 'phase36-scale'),
+                tile('${n(phase['production_ready_capabilities'])}/${n(phase['total_capabilities'])}',
+                    l.projects_phase36ProductionReady, 'phase36-ready'),
+              ]),
+            ]),
+          ),
+        ),
+      if (quota != null)
+        Row(children: [
+          tile('${quota.usage['projects'] ?? 0} / ${quota.limits['projects'] ?? '∞'}', l.projects_quota_projects, 'quota-projects'),
+          tile('${quota.remaining['user_messages'] ?? '∞'}', l.projects_quota_messages, 'quota-messages'),
+          tile('${quota.remaining['assistant_responses'] ?? '∞'}', l.projects_quota_responses, 'quota-responses'),
+        ]),
+      const SizedBox(height: 8),
+    ]);
+  }
+}
+
 class ProjectsPage extends ConsumerWidget {
   const ProjectsPage({super.key});
 
@@ -39,7 +100,10 @@ class ProjectsPage extends ConsumerWidget {
         actions: [
           IconButton(
             tooltip: l.projects_refresh,
-            onPressed: () => ref.invalidate(projectsProvider),
+            onPressed: () => ref
+              ..invalidate(projectsProvider)
+              ..invalidate(phase36Provider)
+              ..invalidate(quotaProvider),
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -62,7 +126,9 @@ class ProjectsPage extends ConsumerWidget {
           final visible = items.where((p) => p.isActive).toList();
           if (visible.isEmpty) {
             return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
               children: [
+                const _ProjectsOverview(),
                 EmptyState(icon: Icons.folder_open, title: l.projects_emptyTitle, message: l.projects_emptyCopy),
               ],
             );
@@ -71,9 +137,10 @@ class ProjectsPage extends ConsumerWidget {
             onRefresh: () => ref.refresh(projectsProvider.future),
             child: ListView.separated(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-              itemCount: visible.length,
+              itemCount: visible.length + 1,
               separatorBuilder: (_, _) => const SizedBox(height: 10),
-              itemBuilder: (context, index) => _ProjectCard(project: visible[index]),
+              itemBuilder: (context, index) =>
+                  index == 0 ? const _ProjectsOverview() : _ProjectCard(project: visible[index - 1]),
             ),
           );
         },
