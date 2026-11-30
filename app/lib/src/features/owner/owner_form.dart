@@ -56,7 +56,7 @@ class OwnerFormDialogState extends State<OwnerFormDialog> {
     for (final f in widget.fields)
       if (f.kind == OwnerFieldKind.toggle) f.id: f.initial == 'true' ? 'true' : 'false',
     for (final f in widget.fields)
-      if (f.kind == OwnerFieldKind.choice) f.id: f.options.containsKey(f.initial) ? f.initial : f.options.keys.first,
+      if (f.kind == OwnerFieldKind.choice) f.id: f.options.containsKey(f.initial) ? f.initial : (f.options.keys.firstOrNull ?? ''),
     for (final f in widget.fields)
       if (f.kind == OwnerFieldKind.multi)
         f.id: f.initial.split(',').map((s) => s.trim()).where(f.options.containsKey).join(','),

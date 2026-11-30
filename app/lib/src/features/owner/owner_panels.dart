@@ -5,6 +5,7 @@ import 'owner_billing.dart';
 import 'owner_form.dart';
 import 'owner_panel.dart';
 import 'owner_panels_ops.dart';
+import 'owner_panels_workspace.dart';
 
 /// OC-2: the web console's studio and AI governance pages, as owner panels.
 
@@ -453,6 +454,7 @@ final ownerPanels = <OwnerPanel>[
     ],
   ),
   ...ownerOpsPanels,
+  ...ownerWorkspacePanels,
 ];
 
 /// The effective limits for a scope: defaults, then the plan's, then the scope's own values.
