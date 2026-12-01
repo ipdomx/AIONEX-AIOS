@@ -140,7 +140,7 @@ void main() {
     expect(find.text('No account uses this mobile number yet. Create an account first.'), findsOneWidget);
     await tester.tap(find.byKey(const Key('phone-register')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('register-name')), findsOneWidget);
+    expect(find.byType(RegisterPage), findsOneWidget);
   });
 
   testWidgets('without Firebase in the build there is no phone sign-in button', (tester) async {
