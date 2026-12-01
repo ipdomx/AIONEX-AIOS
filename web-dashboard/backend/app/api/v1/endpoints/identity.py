@@ -320,6 +320,8 @@ async def create_phone_session(
     try:
         user = await auth_service.get_user_by_id(session, user_id)
     except HTTPException as exc:
+        if exc.status_code != status.HTTP_404_NOT_FOUND:
+            raise
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail={
