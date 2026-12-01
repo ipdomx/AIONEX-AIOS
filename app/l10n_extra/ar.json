@@ -499,5 +499,9 @@
   "ownerPanelTeams": "الفرق",
   "ownerPanelThreats": "التهديدات",
   "ownerPanelWorker": "العامل",
-  "ownerPanelWorkers": "العمال"
+  "ownerPanelWorkers": "العمال",
+  "signInWithPhone": "تسجيل الدخول برقم الجوال",
+  "phoneSignInHint": "أدخل رقم الجوال الذي سجّلت به، وسنرسل لك رمزًا في رسالة SMS.",
+  "phoneNoAccount": "لا يوجد حساب بهذا الرقم بعد. أنشئ حسابًا أولاً.",
+  "phoneChangeNumber": "استخدم رقمًا آخر"
 }

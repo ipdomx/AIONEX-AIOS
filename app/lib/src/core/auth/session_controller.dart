@@ -56,6 +56,13 @@ class SessionController extends AsyncNotifier<SessionState> {
     return outcome;
   }
 
+  /// Sign in with the registered mobile number (throws PhoneAccountMissing).
+  Future<LoginOutcome> signInWithPhone(String idToken, String phoneNumber) async {
+    final outcome = await ref.read(authRepositoryProvider).phoneSignIn(idToken, phoneNumber);
+    if (outcome is LoginSucceeded) state = AsyncData(SignedIn(outcome.user));
+    return outcome;
+  }
+
   /// Passkey sign-in (throws PasskeyCancelled when the sheet is closed).
   Future<LoginOutcome> signInWithPasskey(PasskeyDevice device) async {
     final outcome = await ref.read(authRepositoryProvider).passkeySignIn(device);

@@ -34,6 +34,19 @@ final socialSignInProvidersProvider = FutureProvider.autoDispose<List<SocialProv
   }
 });
 
+/// "Sign in with mobile number": Firebase is in this build and phone
+/// verification is switched on at the server. None on the web build.
+final phoneSignInAvailableProvider = FutureProvider.autoDispose<bool>((ref) async {
+  if (kIsWeb) return false;
+  if (!await ref.watch(firebaseReadyProvider.future)) return false;
+  try {
+    final public = await ref.watch(apiClientProvider).getJson('/auth/firebase/phone/public', auth: false);
+    return public['enabled'] == true;
+  } on Object {
+    return false;
+  }
+});
+
 /// "Sign in with a passkey": the phone supports them and the owner has them on.
 final passkeySignInProvider = FutureProvider.autoDispose<bool>((ref) async {
   if (!await ref.watch(passkeysAvailableProvider.future)) return false;
@@ -145,6 +158,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final passkeys = ref.watch(passkeySignInProvider).value ?? false;
+    final phone = ref.watch(phoneSignInAvailableProvider).value ?? false;
     final session = ref.watch(sessionProvider).value;
     final socialProviders = ref.watch(socialSignInProvidersProvider).value ?? const <SocialProvider>[];
     final notice = switch (session) {
@@ -246,6 +260,15 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   onPressed: _busy ? null : _passkey,
                   icon: const Icon(Icons.fingerprint),
                   label: Text(l.auth_signInWithPasskey),
+                ),
+              ],
+              if (phone) ...[
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  key: const Key('login-phone'),
+                  onPressed: _busy ? null : () => context.push('/login/phone'),
+                  icon: const Icon(Icons.sms_outlined),
+                  label: Text(l.app_signInWithPhone),
                 ),
               ],
               if (socialProviders.isNotEmpty) ...[

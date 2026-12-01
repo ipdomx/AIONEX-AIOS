@@ -499,5 +499,9 @@
   "ownerPanelTeams": "Teams",
   "ownerPanelThreats": "Threats",
   "ownerPanelWorker": "Worker",
-  "ownerPanelWorkers": "Workers"
+  "ownerPanelWorkers": "Workers",
+  "signInWithPhone": "Cep numarasıyla giriş yap",
+  "phoneSignInHint": "Kayıt olduğunuz cep numarasını girin. Size SMS ile bir kod göndereceğiz.",
+  "phoneNoAccount": "Bu numarayla kayıtlı bir hesap yok. Önce bir hesap oluşturun.",
+  "phoneChangeNumber": "Başka bir numara kullan"
 }

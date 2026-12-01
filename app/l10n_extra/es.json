@@ -499,5 +499,9 @@
   "ownerPanelTeams": "Teams",
   "ownerPanelThreats": "Threats",
   "ownerPanelWorker": "Worker",
-  "ownerPanelWorkers": "Workers"
+  "ownerPanelWorkers": "Workers",
+  "signInWithPhone": "Iniciar sesión con número de móvil",
+  "phoneSignInHint": "Introduce el número de móvil con el que te registraste. Te enviaremos un código por SMS.",
+  "phoneNoAccount": "Ninguna cuenta usa todavía este número. Crea una cuenta primero.",
+  "phoneChangeNumber": "Usar otro número"
 }

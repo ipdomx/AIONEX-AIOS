@@ -40,6 +40,7 @@ Future<ProviderContainer> pumpApp(
   Handler handler, {
   SessionStore? store,
   PhoneVerifier? verifier,
+  bool firebase = false,
 }) async {
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 2.6;
@@ -55,6 +56,7 @@ Future<ProviderContainer> pumpApp(
       apiClientProvider.overrideWithValue(fakeClient(FakeAdapter(handler), sessionStore)),
       deviceIntegrityProvider.overrideWith((ref) async => DeviceIntegrity.unknown),
       phoneVerifierProvider.overrideWithValue(verifier ?? FakePhoneVerifier()),
+      if (firebase) firebaseReadyProvider.overrideWith((ref) async => true),
     ],
   );
   addTearDown(container.dispose);
@@ -72,6 +74,84 @@ void main() {
   test('usernames are normalised like the website', () {
     expect(normalizeUsername(' E2E Test A7! '), 'e2etesta7');
     expect(normalizeUsername('Ahmed.Ismail_1'), 'ahmed.ismail_1');
+  });
+
+  testWidgets('an existing account signs in with its mobile number by SMS', (tester) async {
+    Object? sent;
+    final verifier = FakePhoneVerifier();
+    final store = MemorySessionStore();
+    await pumpApp(
+      tester,
+      (request) async => switch (request.uri.path) {
+        '/api/v1/auth/firebase/phone/public' => jsonBody(200, {'provider': 'firebase', 'enabled': true}),
+        '/api/v1/auth/firebase/phone/session' => () {
+            sent = body(request);
+            return jsonBody(200, grantJson());
+          }(),
+        '/api/v1/auth/refresh' || '/api/v1/auth/me' => jsonBody(401, {'detail': 'no session'}),
+        _ => jsonBody(404, {'detail': 'not found'}),
+      },
+      store: store,
+      verifier: verifier,
+      firebase: true,
+    );
+    await reveal(tester, find.byKey(const Key('login-phone')));
+    await tester.tap(find.byKey(const Key('login-phone')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('phone-number')), '0100');
+    await tester.tap(find.byKey(const Key('phone-send')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('phone-error')), findsOneWidget);
+    expect(verifier.sent, isEmpty);
+    await tester.enterText(find.byKey(const Key('phone-number')), '+201001234567');
+    await tester.tap(find.byKey(const Key('phone-send')));
+    await tester.pumpAndSettle();
+    expect(verifier.sent, ['+201001234567']);
+    await tester.enterText(find.byKey(const Key('phone-code')), '123456');
+    await tester.tap(find.byKey(const Key('phone-confirm')));
+    await tester.pumpAndSettle();
+    expect(sent, {'id_token': 'f' * 200, 'phone_number': '+201001234567'});
+    expect(store.refreshToken, isNotNull);
+    expect(find.byKey(const Key('phone-sign-in')), findsNothing);
+  });
+
+  testWidgets('a number without an account is offered registration', (tester) async {
+    await pumpApp(
+      tester,
+      (request) async => switch (request.uri.path) {
+        '/api/v1/auth/firebase/phone/public' => jsonBody(200, {'provider': 'firebase', 'enabled': true}),
+        '/api/v1/auth/firebase/phone/session' => jsonBody(409, {
+            'detail': {'code': 'ACCOUNT_REGISTRATION_REQUIRED', 'message': 'No account uses this mobile number yet.'},
+          }),
+        '/api/v1/auth/refresh' || '/api/v1/auth/me' => jsonBody(401, {'detail': 'no session'}),
+        _ => jsonBody(404, {'detail': 'not found'}),
+      },
+      firebase: true,
+    );
+    await reveal(tester, find.byKey(const Key('login-phone')));
+    await tester.tap(find.byKey(const Key('login-phone')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('phone-number')), '+201001234567');
+    await tester.tap(find.byKey(const Key('phone-send')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('phone-code')), '123456');
+    await tester.tap(find.byKey(const Key('phone-confirm')));
+    await tester.pumpAndSettle();
+    expect(find.text('No account uses this mobile number yet. Create an account first.'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('phone-register')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('register-name')), findsOneWidget);
+  });
+
+  testWidgets('without Firebase in the build there is no phone sign-in button', (tester) async {
+    await pumpApp(
+      tester,
+      (request) async => switch (request.uri.path) {
+        '/api/v1/auth/refresh' || '/api/v1/auth/me' => jsonBody(401, {'detail': 'no session'}),
+        _ => jsonBody(404, {'detail': 'not found'}),
+      },
+    );
+    expect(find.byKey(const Key('login-phone')), findsNothing);
   });
 
   testWidgets('sign-up verifies the phone by SMS and creates the account', (tester) async {

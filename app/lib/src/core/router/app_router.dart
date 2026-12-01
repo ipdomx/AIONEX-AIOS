@@ -8,6 +8,7 @@ import '../../features/ads/ads_page.dart';
 import '../../features/auth/login_page.dart';
 import '../../features/auth/mfa_page.dart';
 import '../../features/auth/password_recovery_pages.dart';
+import '../../features/auth/phone_sign_in_page.dart';
 import '../../features/auth/register_page.dart';
 import '../../features/auth/splash_page.dart';
 import '../../features/billing/billing_page.dart';
@@ -133,6 +134,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const SecureScreen(child: LoginPage()),
         routes: [
           GoRoute(path: 'forgot', builder: (context, state) => const ForgotPasswordPage()),
+          GoRoute(path: 'phone', builder: (context, state) => const PhoneSignInPage()),
           GoRoute(
             path: 'register',
             builder: (context, state) => SecureScreen(
