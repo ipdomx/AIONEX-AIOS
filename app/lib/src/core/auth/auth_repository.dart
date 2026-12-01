@@ -61,6 +61,23 @@ class AuthRepository {
     throw SocialRegistrationRequired(SocialRegistration.fromJson(prepared));
   }
 
+  /// Sign in with the mobile number the account registered with: Firebase's
+  /// SMS ID token for [phoneNumber]. Throws [PhoneAccountMissing] when no
+  /// account uses that number.
+  Future<LoginOutcome> phoneSignIn(String idToken, String phoneNumber) async {
+    try {
+      return _outcome(await _api.postJson(
+        '/auth/firebase/phone/session',
+        body: {'id_token': idToken, 'phone_number': phoneNumber},
+        auth: false,
+        retry: false,
+      ));
+    } on ApiException catch (error) {
+      if (error.code == 'ACCOUNT_REGISTRATION_REQUIRED') throw const PhoneAccountMissing();
+      rethrow;
+    }
+  }
+
   /// Whether the owner has passkeys switched on (GET /auth/passkeys/public).
   Future<bool> passkeysEnabled() async =>
       (await _api.getJson('/auth/passkeys/public', auth: false))['enabled'] == true;
@@ -167,4 +184,9 @@ class AuthRepository {
     await _api.store.save(accessToken: grant.accessToken, refreshToken: grant.refreshToken);
     return grant.user;
   }
+}
+
+/// No AIONEX account was registered with this mobile number.
+class PhoneAccountMissing implements Exception {
+  const PhoneAccountMissing();
 }
