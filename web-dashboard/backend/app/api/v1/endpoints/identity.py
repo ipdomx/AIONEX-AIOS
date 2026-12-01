@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from app.core.auth import (
+    ACTIVE_USER_STATUSES,
     UserRecord,
     attach_browser_session_cookies,
     auth_service,
@@ -17,18 +18,28 @@ from app.db.base import get_db
 from app.db.models import (
     AuditEvent,
     ExternalIdentity,
+    OwnerControlRecord,
     PasskeyCredential,
     RefreshSession,
     User,
 )
-from app.services.account_bans import assert_social_identity_not_banned
+from app.services.account_bans import (
+    assert_registration_not_banned,
+    assert_social_identity_not_banned,
+    identity_hmac,
+)
 from app.services.account_security import create_mfa_challenge, mfa_enabled
 from app.services.firebase_social import (
     create_social_registration,
     firebase_social_public_configuration,
     verify_firebase_social_id_token,
 )
-from app.services.free_tier import client_ip_from_request
+from app.services.firebase_phone import verify_firebase_phone_id_token
+from app.services.free_tier import (
+    FREE_FIREBASE_UID_IDENTITY_DOMAIN,
+    FREE_PHONE_IDENTITY_DOMAIN,
+    client_ip_from_request,
+)
 from app.services.passkeys import (
     authentication_options,
     passkey_public_configuration,
@@ -62,6 +73,11 @@ class SocialMFAChallengeResponse(BaseModel):
 
 class FirebaseSocialSessionRequest(BaseModel):
     id_token: str = Field(min_length=100, max_length=8192)
+
+
+class FirebasePhoneSessionRequest(BaseModel):
+    id_token: str = Field(min_length=100, max_length=8192)
+    phone_number: str = Field(min_length=8, max_length=20)
 
 
 class SocialRegistrationPreparationResponse(BaseModel):
@@ -247,6 +263,87 @@ async def create_social_session(
         user,
         action="auth.social_login",
         details={"provider": provider},
+    )
+    attach_browser_session_cookies(http_response, response)
+    return response
+
+
+@router.post(
+    "/firebase/phone/session",
+    response_model=SessionResponse | SocialMFAChallengeResponse,
+)
+async def create_phone_session(
+    data: FirebasePhoneSessionRequest,
+    request: Request,
+    http_response: Response,
+    session: AsyncSession = Depends(get_db),
+):
+    """Sign in with the mobile number an account was registered with.
+
+    Firebase proves the number by SMS; the account is found through the
+    identity reserved at registration (the Firebase phone UID first, then the
+    number), both stored only as keyed hashes. MFA, inactive accounts and the
+    owner channel rules are the same as for password sign-in.
+    """
+    claims = await verify_firebase_phone_id_token(data.id_token, data.phone_number)
+    phone_number = str(claims["phone_number"])
+    firebase_uid = str(claims.get("firebase_uid") or "")
+    await assert_registration_not_banned(
+        session,
+        phone_hash=identity_hmac(phone_number),
+        firebase_uid_hash=identity_hmac(firebase_uid) if firebase_uid else None,
+    )
+    candidates = []
+    if firebase_uid:
+        candidates.append((FREE_FIREBASE_UID_IDENTITY_DOMAIN, identity_hmac(firebase_uid)))
+    candidates.append((FREE_PHONE_IDENTITY_DOMAIN, identity_hmac(phone_number)))
+    user_id: str | None = None
+    for domain, resource_id in candidates:
+        reservation = await session.scalar(
+            select(OwnerControlRecord).where(
+                OwnerControlRecord.domain == domain,
+                OwnerControlRecord.resource_id == resource_id,
+            )
+        )
+        payload = reservation.payload if reservation is not None else None
+        if isinstance(payload, dict) and payload.get("user_id"):
+            user_id = str(payload["user_id"])
+            break
+    if user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "ACCOUNT_REGISTRATION_REQUIRED",
+                "message": "No account uses this mobile number yet.",
+            },
+        )
+    try:
+        user = await auth_service.get_user_by_id(session, user_id)
+    except HTTPException as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "ACCOUNT_REGISTRATION_REQUIRED",
+                "message": "No account uses this mobile number yet.",
+            },
+        ) from exc
+    if user.status not in ACTIVE_USER_STATUSES:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User account is not active",
+        )
+    enforce_auth_channel_role(request, user)
+    if await mfa_enabled(session, user.id):
+        await session.commit()
+        return create_mfa_challenge(user)
+    response = await auth_service.issue_pair(session, user)
+    await _audit_session(
+        session,
+        request,
+        response,
+        user,
+        action="auth.phone_login",
+        details={"country": claims.get("country_code")},
     )
     attach_browser_session_cookies(http_response, response)
     return response
