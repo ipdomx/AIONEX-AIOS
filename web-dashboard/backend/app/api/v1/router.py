@@ -67,6 +67,7 @@ from app.api.v1.endpoints import (
     portal,
     professional,
     project_executions,
+    project_previews,
     project_conversations,
     realtime_media,
     projects,
@@ -116,6 +117,7 @@ api_router.include_router(
 api_router.include_router(studio.router, prefix="/studio", tags=["Production Studio"])
 api_router.include_router(live_media.router, prefix="/studio/live-media", tags=["Live Media Studio"])
 api_router.include_router(identity_media.router)
+api_router.include_router(project_previews.router)
 api_router.include_router(
     mobile_delivery.router, prefix="/mobile", tags=["Mobile Delivery"]
 )
