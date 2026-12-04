@@ -28,10 +28,12 @@ WORKDIR /app
 # superseded revisions, so require a minimum, keep signed APK verification, and
 # fail the build if the resolved version is older than the fixed revision.
 # krb5-libs arrives with libpq: CVE-2026-107364, -40356, -71199, -71200 fixed in 1.22.3-r0.
+# BusyBox (busybox, busybox-binsh, ssl_client): CVE-2026-140044 fixed in 1.37.0-r31.
 RUN set -eux; \
     apk upgrade --no-cache sqlite-libs libcrypto3 libssl3 libuuid; \
-    apk add --no-cache --upgrade 'musl>=1.2.5-r24' 'musl-utils>=1.2.5-r24' 'zlib>=1.3.2-r1'; \
-    for floor in musl:1.2.5-r24 musl-utils:1.2.5-r24 zlib:1.3.2-r1; do \
+    apk add --no-cache --upgrade 'musl>=1.2.5-r24' 'musl-utils>=1.2.5-r24' 'zlib>=1.3.2-r1' \
+      'busybox>=1.37.0-r31' 'busybox-binsh>=1.37.0-r31' 'ssl_client>=1.37.0-r31'; \
+    for floor in musl:1.2.5-r24 musl-utils:1.2.5-r24 zlib:1.3.2-r1 busybox:1.37.0-r31 busybox-binsh:1.37.0-r31 ssl_client:1.37.0-r31; do \
       name="${floor%%:*}"; minimum="${floor#*:}"; \
       installed="$(apk list --installed "$name" | awk -v n="$name" '$1 ~ ("^" n "-[0-9]") {print $1; found=1; exit} END{if(!found)exit 1}')"; \
       comparison="$(apk version -t "${installed#"$name"-}" "$minimum")"; \
