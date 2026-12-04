@@ -157,6 +157,17 @@ class ApiClient {
     return const {};
   }
 
+  /// The absolute https address of an API path (e.g. a signed link the API
+  /// returned as `/project-previews/...`), on the API host only.
+  Uri apiUrl(String path) {
+    final base = Uri.parse(_dio.options.baseUrl);
+    if (!path.startsWith('/') || path.startsWith('//') || path.contains('..')) {
+      throw ApiException(failure: ApiFailure.validation, message: 'Unexpected API path');
+    }
+    final prefix = base.path.endsWith('/') ? base.path.substring(0, base.path.length - 1) : base.path;
+    return Uri(scheme: base.scheme, host: base.host, port: base.hasPort ? base.port : null, path: '$prefix$path');
+  }
+
   /// A download from a short-lived signed link the API issued. The token in
   /// the link is the credential, so no bearer token is sent; only API links
   /// are followed.

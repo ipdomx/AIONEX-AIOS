@@ -7,6 +7,7 @@ import 'package:aionex/src/core/files/file_share.dart';
 import 'package:aionex/src/core/providers.dart';
 import 'package:aionex/src/core/router/app_router.dart';
 import 'package:aionex/src/core/security/device_security.dart';
+import 'package:aionex/src/features/projects/project_execution.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -70,6 +71,16 @@ Map<String, Object?> execution(String status, {bool approved = false}) => {
               'readiness_score': 0.96,
               'blocking_findings': approved ? <String>[] : ['owner approval is required'],
               'rework_plan': <String>[],
+              'requirements_coverage': {
+                'language': 'ar',
+                'applied_codes': [
+                  {'code': 'name', 'value': 'We control'},
+                  {'code': 'colours', 'value': 'black red white blue'},
+                  {'code': 'language', 'value': 'ar'},
+                  {'code': 'logo', 'value': ''},
+                ],
+                'not_delivered_codes': ['native_app', 'internet_calls'],
+              },
             }
           : null,
       'evidence_available': status == 'completed',
@@ -85,6 +96,7 @@ void main() {
     var current = <Object>[];
     final sent = <String, Object?>{};
     final shared = <DownloadedFile>[];
+    final opened = <Uri>[];
     SharedPreferences.setMockInitialValues({'aionex.locale': 'en'});
     final preferences = await SharedPreferences.getInstance();
     final store = MemorySessionStore(refreshToken: 'saved');
@@ -106,6 +118,10 @@ void main() {
             current = [execution('completed', approved: true)];
             return jsonBody(200, execution('completed', approved: true));
           }(),
+        ('POST', '/projects/p1/executions/e1/preview') => jsonBody(200, {
+            'path': '/project-previews/eyJ2IjoxfQ.${'a' * 64}/index.html',
+            'expires_at': '2026-12-04T12:30:00+00:00',
+          }),
         ('GET', '/projects/p1/executions/e1/download') => ResponseBody.fromString('PK', 200, headers: {
             'content-type': ['application/zip'],
             'content-disposition': ['attachment; filename="launch-site-delivery.zip"'],
@@ -121,6 +137,7 @@ void main() {
         apiClientProvider.overrideWithValue(fakeClient(adapter, store)),
         deviceIntegrityProvider.overrideWith((ref) async => DeviceIntegrity.unknown),
         fileSharerProvider.overrideWithValue((file) async => shared.add(file)),
+        previewOpenerProvider.overrideWithValue((url) async => opened.add(url)),
       ],
     );
     addTearDown(container.dispose);
@@ -136,12 +153,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(sent['start'], {'mode': 'full', 'confirm_external_processing': true});
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.byKey(const Key('execution-preview')), findsNothing);
     expect(find.textContaining('Cognitive cells and sages'), findsOneWidget);
 
     current = [execution('completed')];
     await tester.pump(const Duration(seconds: 4));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.textContaining('waiting only for the Organization Owner'), findsOneWidget);
+    // What the user asked for: applied, and plainly not delivered.
+    expect(find.byKey(const Key('execution-coverage')), findsOneWidget);
+    expect(find.text('✓ Name: We control'), findsOneWidget);
+    expect(find.text('✓ Colours: black · red · white · blue'), findsOneWidget);
+    expect(find.text('✓ Interface in Arabic (right to left)'), findsOneWidget);
+    expect(find.textContaining('✗ Not delivered: an App Store or Google Play app'), findsOneWidget);
+    expect(find.textContaining('✗ Not delivered: calls over the internet'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('execution-approve')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('execution-approve')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('execution-confirm')));
@@ -149,6 +176,16 @@ void main() {
     expect(sent['approve'], {'confirm_owner_approval': true, 'note': null});
     expect(find.textContaining('passed every retained evidence gate'), findsOneWidget);
 
+    // A sandboxed, signed preview of the interface opens inside the app.
+    expect(find.byKey(const Key('execution-preview-note')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('execution-preview')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('execution-preview')));
+    await tester.pumpAndSettle();
+    expect(opened.single.toString(), 'https://api.example.test/api/v1/project-previews/eyJ2IjoxfQ.${'a' * 64}/index.html');
+
+    await tester.ensureVisible(find.byKey(const Key('execution-download')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('execution-download')));
     await tester.pumpAndSettle();
     expect(shared.single.filename, 'launch-site-delivery.zip');
