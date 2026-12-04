@@ -123,6 +123,7 @@ pip-audit on the root package: cryptography 46.0.7, fixed by FR23-04.
 2. **Scanner Go modules (FR23-10).** Expire 2026-12-31 in the gate; rebuild the five locks and re-pin `expected_binary_sha256`.
 3. **TripoSR Pillow (FR23-02).** High; gate exception expires 2026-12-15. Needs a rembg release allowing Pillow 13 (or dropping rembg's Pillow cap via a reviewed fork/vendoring), then rebuild the image. Do not raise workersMax before that.
 4. **Root RunPod images (FR23-12).** Expire 2027-01-31; move TripoSR to a non-root user when its image is rebuilt; Hunyuan3D stays quarantined (FR-16D).
+4a. **Syft/Grype `blakesmith/ar` (FR23-T5, added 2026-12-04, owner-approved).** GHSA-8r27-mm5g-38ww, High, availability only: a crafted `.deb` with a negative member size panics the scan. No upstream fix; Syft main still pins the module. Gate exception expires 2027-01-31; re-check upstream then, or vendor a patched copy and re-pin the scanner binaries.
 5. **No per-user limit on Security Lab ownership verification.** Bounded by nginx per-IP limits, the per-subscriber target limits and the fixed proof path; low.
 6. **Backend billing webhook body** is read before its 2 MB check; nginx caps the body at 2 MB first; low.
 7. **Live verification not done here.** FR-23C (isolated DAST, authz/IDOR/upload probes against a running stack) and FR-23E (re-scan after merge and deploy) belong to the pre-launch window. This review does not claim the system is absolutely secure.
