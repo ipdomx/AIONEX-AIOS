@@ -159,6 +159,8 @@ void main() {
     expect(find.text('✓ Interface in Arabic (right to left)'), findsOneWidget);
     expect(find.textContaining('✗ Not delivered: an App Store or Google Play app'), findsOneWidget);
     expect(find.textContaining('✗ Not delivered: calls over the internet'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('execution-approve')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('execution-approve')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('execution-confirm')));
