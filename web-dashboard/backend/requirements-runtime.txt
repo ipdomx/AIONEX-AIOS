@@ -2,8 +2,9 @@
 fastapi==0.143.0
 # FastAPI's built-in telemetry calls opentelemetry._logs.get_logger positionally;
 # opentelemetry-api 1.46.0 made those arguments keyword-only and breaks every
-# request that logs. Production runs 1.45.x; keep it pinned until FastAPI adapts.
-opentelemetry-api==1.45.2
+# request that logs. Same pin as requirements-security-tools.txt (both are
+# installed together in the security worker image); keep until FastAPI adapts.
+opentelemetry-api==1.44.0
 uvicorn[standard]==0.52.4
 pydantic==2.14.0
 pydantic-settings==2.15.0
