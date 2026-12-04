@@ -36,6 +36,8 @@ class ProjectExecution {
     required this.blockingFindings,
     required this.evidenceAvailable,
     required this.errorMessage,
+    this.applied = const [],
+    this.notDelivered = const [],
   });
 
   final String id;
@@ -52,6 +54,12 @@ class ProjectExecution {
   final bool evidenceAvailable;
   final String? errorMessage;
 
+  /// What the user asked for that this delivery applied: (code, value), e.g. ('colours', '#0A0A0A #DC2626').
+  final List<(String, String)> applied;
+
+  /// What the user asked for that this delivery does not include (codes).
+  final List<String> notDelivered;
+
   bool get isActive => status == 'queued' || status == 'running';
 
   /// Everything passed and only the Organization Owner's sign-off is left (same rule as the website).
@@ -61,6 +69,9 @@ class ProjectExecution {
   factory ProjectExecution.fromJson(Map<String, Object?> j) {
     final result = _map(j['result']);
     final findings = result['blocking_findings'];
+    final coverage = _map(result['requirements_coverage']);
+    final appliedRows = coverage['applied_codes'];
+    final missing = coverage['not_delivered_codes'];
     return ProjectExecution(
       id: _s(j['id']),
       mode: _s(j['mode']),
@@ -75,6 +86,12 @@ class ProjectExecution {
       blockingFindings: findings is List ? findings.whereType<String>().toList() : const [],
       evidenceAvailable: j['evidence_available'] == true,
       errorMessage: j['error_message'] as String?,
+      applied: [
+        if (appliedRows is List)
+          for (final row in appliedRows)
+            if (row is Map) (_s(row['code']), _s(row['value'])),
+      ],
+      notDelivered: missing is List ? missing.whereType<String>().toList() : const [],
     );
   }
 }
@@ -281,6 +298,14 @@ class _ExecutionPanelState extends ConsumerState<ExecutionPanel> {
             if (!e.waitsForOwner)
               for (final f in e.blockingFindings.take(12)) Text('• $f', style: theme.textTheme.bodySmall),
           ],
+          if (e.status == 'completed' && (e.applied.isNotEmpty || e.notDelivered.isNotEmpty)) ...[
+            const SizedBox(height: 8),
+            Text(l.app_projectRequestedTitle, key: const Key('execution-coverage'), style: theme.textTheme.labelLarge),
+            for (final (code, value) in e.applied)
+              Text('✓ ${_appliedText(l, code, value)}', style: theme.textTheme.bodySmall),
+            for (final code in e.notDelivered)
+              Text('✗ ${_missingText(l, code)}', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error)),
+          ],
           if (e.status == 'failed') Text(e.errorMessage ?? l.projects_execution_failed, style: TextStyle(color: theme.colorScheme.error)),
         ],
         if (_error != null) ...[
@@ -367,3 +392,37 @@ class ProjectDetailPage extends ConsumerWidget {
     );
   }
 }
+
+String _appliedText(AppLocalizations l, String code, String value) => switch (code) {
+      'name' => l.app_projectAppliedName(value),
+      'colours' => l.app_projectAppliedColours(value.split(' ').map((name) => _colourName(l, name)).join(' · ')),
+      'language' => value == 'ar' ? l.app_projectAppliedArabic : l.app_projectAppliedEnglish,
+      'logo' => l.app_projectAppliedLogo,
+      _ => value,
+    };
+
+String _missingText(AppLocalizations l, String code) => switch (code) {
+      'native_app' => l.app_projectMissingNativeApp,
+      'custom_design' => l.app_projectMissingCustomDesign,
+      'internet_calls' => l.app_projectMissingInternetCalls,
+      _ => code,
+    };
+
+String _colourName(AppLocalizations l, String name) => switch (name) {
+      'black' => l.app_colourBlack,
+      'white' => l.app_colourWhite,
+      'red' => l.app_colourRed,
+      'blue' => l.app_colourBlue,
+      'navy' => l.app_colourNavy,
+      'sky' => l.app_colourSky,
+      'green' => l.app_colourGreen,
+      'yellow' => l.app_colourYellow,
+      'orange' => l.app_colourOrange,
+      'purple' => l.app_colourPurple,
+      'pink' => l.app_colourPink,
+      'gray' => l.app_colourGray,
+      'gold' => l.app_colourGold,
+      'silver' => l.app_colourSilver,
+      'brown' => l.app_colourBrown,
+      _ => name,
+    };
