@@ -40,6 +40,17 @@ vulnerabilities:
       - "web-dashboard/backend/security-build/trivy/go.mod"
     statement: "FR23-T4 moby engine issue, no upstream fix; Trivy runs without a Docker daemon"
     expired_at: 2026-12-31
+  # Accepted risk with expiry, approved by the owner on 2026-12-04: the `ar`
+  # archive reader used by Syft (and Grype through Syft) panics on a negative
+  # member size. Availability only (a crafted .deb can crash one scan); no
+  # upstream fix exists, and upstream Syft main still pins the same module.
+  # Both tools run inside the isolated, non-root Security Lab worker.
+  - id: GHSA-8r27-mm5g-38ww
+    paths:
+      - "web-dashboard/backend/security-build/syft/go.mod"
+      - "web-dashboard/backend/security-build/grype/go.mod"
+    statement: "FR23-T5 blakesmith/ar DoS, no upstream fix; scanner runs isolated in the Security Lab"
+    expired_at: 2027-01-31
   # Accepted risk with a SHORT expiry (FR23-02, pre-launch T-13): TripoSR worker
   # manifest. Pillow's only fix is 13.0.0, but rembg (all current releases,
   # incl. 2.0.82) requires pillow<13, so pip cannot resolve the fix today
