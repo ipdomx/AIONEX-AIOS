@@ -168,6 +168,8 @@ void main() {
     expect(sent['approve'], {'confirm_owner_approval': true, 'note': null});
     expect(find.textContaining('passed every retained evidence gate'), findsOneWidget);
 
+    await tester.ensureVisible(find.byKey(const Key('execution-download')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('execution-download')));
     await tester.pumpAndSettle();
     expect(shared.single.filename, 'launch-site-delivery.zip');
