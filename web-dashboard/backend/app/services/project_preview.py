@@ -122,9 +122,11 @@ def preview_file(source: Path, name: str) -> tuple[bytes, str] | None:
     content_type = CONTENT_TYPES.get(suffix)
     if content_type is None:
         return None
-    candidate = source / name
+    # The path is never built from the requested name: the name only selects
+    # one of the entries the folder already lists.
     try:
-        if candidate.is_symlink() or not candidate.is_file():
+        candidate = next((entry for entry in source.iterdir() if entry.name == name), None)
+        if candidate is None or candidate.is_symlink() or not candidate.is_file():
             return None
         resolved = candidate.resolve(strict=True)
         if resolved.parent != source or resolved.stat().st_size > MAX_PREVIEW_FILE_BYTES:
