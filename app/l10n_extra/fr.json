@@ -527,5 +527,8 @@
   "colourGray": "gray",
   "colourGold": "gold",
   "colourSilver": "silver",
-  "colourBrown": "brown"
+  "colourBrown": "brown",
+  "projectPreview": "Preview project",
+  "projectPreviewNote": "The preview shows the project's interface and design only, and stays open for 30 minutes. Sign-in, data and calls do not work inside the preview.",
+  "projectPreviewError": "Could not open the preview. This delivery may have no interface."
 }

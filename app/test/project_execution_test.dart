@@ -7,6 +7,7 @@ import 'package:aionex/src/core/files/file_share.dart';
 import 'package:aionex/src/core/providers.dart';
 import 'package:aionex/src/core/router/app_router.dart';
 import 'package:aionex/src/core/security/device_security.dart';
+import 'package:aionex/src/features/projects/project_execution.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -95,6 +96,7 @@ void main() {
     var current = <Object>[];
     final sent = <String, Object?>{};
     final shared = <DownloadedFile>[];
+    final opened = <Uri>[];
     SharedPreferences.setMockInitialValues({'aionex.locale': 'en'});
     final preferences = await SharedPreferences.getInstance();
     final store = MemorySessionStore(refreshToken: 'saved');
@@ -116,6 +118,10 @@ void main() {
             current = [execution('completed', approved: true)];
             return jsonBody(200, execution('completed', approved: true));
           }(),
+        ('POST', '/projects/p1/executions/e1/preview') => jsonBody(200, {
+            'path': '/project-previews/eyJ2IjoxfQ.${'a' * 64}/index.html',
+            'expires_at': '2026-12-04T12:30:00+00:00',
+          }),
         ('GET', '/projects/p1/executions/e1/download') => ResponseBody.fromString('PK', 200, headers: {
             'content-type': ['application/zip'],
             'content-disposition': ['attachment; filename="launch-site-delivery.zip"'],
@@ -131,6 +137,7 @@ void main() {
         apiClientProvider.overrideWithValue(fakeClient(adapter, store)),
         deviceIntegrityProvider.overrideWith((ref) async => DeviceIntegrity.unknown),
         fileSharerProvider.overrideWithValue((file) async => shared.add(file)),
+        previewOpenerProvider.overrideWithValue((url) async => opened.add(url)),
       ],
     );
     addTearDown(container.dispose);
@@ -146,6 +153,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(sent['start'], {'mode': 'full', 'confirm_external_processing': true});
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.byKey(const Key('execution-preview')), findsNothing);
     expect(find.textContaining('Cognitive cells and sages'), findsOneWidget);
 
     current = [execution('completed')];
@@ -167,6 +175,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(sent['approve'], {'confirm_owner_approval': true, 'note': null});
     expect(find.textContaining('passed every retained evidence gate'), findsOneWidget);
+
+    // A sandboxed, signed preview of the interface opens inside the app.
+    expect(find.byKey(const Key('execution-preview-note')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('execution-preview')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('execution-preview')));
+    await tester.pumpAndSettle();
+    expect(opened.single.toString(), 'https://api.example.test/api/v1/project-previews/eyJ2IjoxfQ.${'a' * 64}/index.html');
 
     await tester.ensureVisible(find.byKey(const Key('execution-download')));
     await tester.pumpAndSettle();

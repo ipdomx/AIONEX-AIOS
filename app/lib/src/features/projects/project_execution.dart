@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 import '../../core/api/api_client.dart';
+import '../../core/api/api_exception.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/files/file_share.dart';
 import '../../core/providers.dart';
@@ -121,9 +123,26 @@ class ExecutionRepository {
 
   Future<DownloadedFile> download(String projectId, String executionId) =>
       _api.download('${_base(projectId)}/${Uri.encodeComponent(executionId)}/download', fallbackName: 'aionex-delivery.zip');
+
+  /// A 30-minute signed link to the generated interface. The server serves it
+  /// sandboxed and offline, so it shows the design only.
+  Future<Uri> previewUrl(String projectId, String executionId) async {
+    final body = await _api.postJson('${_base(projectId)}/${Uri.encodeComponent(executionId)}/preview', body: const {}, retry: false);
+    final path = _s(body['path']);
+    if (!path.startsWith('/project-previews/')) {
+      throw ApiException(failure: ApiFailure.validation, message: 'Unexpected preview link');
+    }
+    return _api.apiUrl(path);
+  }
 }
 
 final executionRepositoryProvider = Provider<ExecutionRepository>((ref) => ExecutionRepository(ref.watch(apiClientProvider)));
+
+/// Opens a project preview inside the app's browser view (overridable in tests).
+final previewOpenerProvider =
+    Provider<Future<void> Function(Uri url)>((ref) => (url) async {
+          await launchUrl(url, mode: LaunchMode.inAppBrowserView);
+        });
 final latestExecutionProvider =
     FutureProvider.autoDispose.family<ProjectExecution?, String>((ref, id) => ref.watch(executionRepositoryProvider).latest(id));
 
@@ -327,6 +346,19 @@ class _ExecutionPanelState extends ConsumerState<ExecutionPanel> {
               icon: const Icon(Icons.verified_outlined),
               label: Text(_busy ? l.projects_execution_approving : l.projects_execution_approve),
             ),
+          if (e != null && e.status == 'completed' && e.evidenceAvailable)
+            OutlinedButton.icon(
+              key: const Key('execution-preview'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+              onPressed: _busy
+                  ? null
+                  : () => _run(() async {
+                        final url = await repo.previewUrl(widget.project.id, e.id);
+                        await ref.read(previewOpenerProvider)(url);
+                      }, l.app_projectPreviewError),
+              icon: const Icon(Icons.visibility_outlined),
+              label: Text(l.app_projectPreview),
+            ),
           if (e != null && e.evidenceAvailable)
             OutlinedButton.icon(
               key: const Key('execution-download'),
@@ -357,6 +389,10 @@ class _ExecutionPanelState extends ConsumerState<ExecutionPanel> {
             ),
           ],
         ]),
+        if (e != null && e.status == 'completed' && e.evidenceAvailable) ...[
+          const SizedBox(height: 4),
+          Text(l.app_projectPreviewNote, key: const Key('execution-preview-note'), style: theme.textTheme.bodySmall),
+        ],
       ]),
     );
   }
