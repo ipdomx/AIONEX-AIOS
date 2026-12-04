@@ -21,6 +21,10 @@ updates:
       # FastAPI 0.143 telemetry breaks on opentelemetry-api 1.46+ (FIXES-LOG 12-04).
       - dependency-name: "opentelemetry-api"
         versions: [">=1.46.0"]
+      # Built in-house as patched wheels (`+aios` local versions) for the
+      # security tools image; upgraded together with their patches.
+      - dependency-name: "pip"
+      - dependency-name: "semgrep"
     groups:
       python-runtime:
         patterns: ["*"]
