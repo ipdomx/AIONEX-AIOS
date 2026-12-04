@@ -872,6 +872,7 @@ class DeterministicProjectAIIntegrationRunner:
                         "integration_review": compiled.integration_review,
                         "application_type": compiled.application_type,
                         "implementation_capabilities": compiled.implementation_capabilities,
+                        "requirements_coverage": compiled.requirements_coverage,
                         "fallback_used": False,
                         "output_directory": str(compiled.output_directory),
                         "manifest_path": str(compiled.manifest_path),
