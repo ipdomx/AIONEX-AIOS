@@ -14,6 +14,13 @@ updates:
     # test-only manifests would erase the negative-control fixture.
     exclude-paths:
       - "tests/security_acceptance_lab/fixtures/vulnerable/**"
+    ignore:
+      # Major versions change APIs; they are planned and tested by hand.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # FastAPI 0.143 telemetry breaks on opentelemetry-api 1.46+ (FIXES-LOG 12-04).
+      - dependency-name: "opentelemetry-api"
+        versions: [">=1.46.0"]
     groups:
       python-runtime:
         patterns: ["*"]
@@ -28,6 +35,9 @@ updates:
       timezone: "Etc/UTC"
     open-pull-requests-limit: 10
     labels: ["dependencies", "security"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       frontend-runtime:
         patterns: ["*"]
@@ -44,5 +54,58 @@ updates:
     labels: ["dependencies", "security"]
     groups:
       actions:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  # Areas that had no automatic updates, so advisories piled up and broke CI
+  # all at once (FIXES-LOG 12-04). Majors are planned and tested by hand.
+  - package-ecosystem: npm
+    directory: "/vip-frontend"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:00"
+      timezone: "Etc/UTC"
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "security"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      vip-runtime:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: npm
+    directory: "/infra/runpod/hunyuan3d/gltf-tools"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:20"
+      timezone: "Etc/UTC"
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "security"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      gltf-tools:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: pub
+    directory: "/app"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:40"
+      timezone: "Etc/UTC"
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "security"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      app-runtime:
         patterns: ["*"]
         update-types: ["minor", "patch"]
