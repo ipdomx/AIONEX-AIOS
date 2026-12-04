@@ -70,6 +70,16 @@ Map<String, Object?> execution(String status, {bool approved = false}) => {
               'readiness_score': 0.96,
               'blocking_findings': approved ? <String>[] : ['owner approval is required'],
               'rework_plan': <String>[],
+              'requirements_coverage': {
+                'language': 'ar',
+                'applied_codes': [
+                  {'code': 'name', 'value': 'We control'},
+                  {'code': 'colours', 'value': 'black red white blue'},
+                  {'code': 'language', 'value': 'ar'},
+                  {'code': 'logo', 'value': ''},
+                ],
+                'not_delivered_codes': ['native_app', 'internet_calls'],
+              },
             }
           : null,
       'evidence_available': status == 'completed',
@@ -142,6 +152,13 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.textContaining('waiting only for the Organization Owner'), findsOneWidget);
+    // What the user asked for: applied, and plainly not delivered.
+    expect(find.byKey(const Key('execution-coverage')), findsOneWidget);
+    expect(find.text('✓ Name: We control'), findsOneWidget);
+    expect(find.text('✓ Colours: black · red · white · blue'), findsOneWidget);
+    expect(find.text('✓ Interface in Arabic (right to left)'), findsOneWidget);
+    expect(find.textContaining('✗ Not delivered: an App Store or Google Play app'), findsOneWidget);
+    expect(find.textContaining('✗ Not delivered: calls over the internet'), findsOneWidget);
     await tester.tap(find.byKey(const Key('execution-approve')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('execution-confirm')));
