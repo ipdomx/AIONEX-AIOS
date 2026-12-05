@@ -49,7 +49,7 @@ def main() -> None:
                       TRIVY_SKIP_CHECK_UPDATE="true", TRIVY_OFFLINE_SCAN="true",
                       TRIVY_DISABLE_TELEMETRY="true", TRIVY_SKIP_VERSION_CHECK="true", TRIVY_NO_PROGRESS="true")
     version = json.loads(invoke(["trivy", "version", "--format", "json"]).stdout)
-    assert version["Version"] == "0.74.0+aios.1"
+    assert version["Version"] == "0.74.0+aios.2"
     with tempfile.TemporaryDirectory(prefix="aios-trivy-fixture-") as folder:
         base = Path(folder)
         cache = base / "cache"

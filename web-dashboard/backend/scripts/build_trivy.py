@@ -40,7 +40,7 @@ def read_lock(folder: Path) -> dict[str, Any]:
               "modules", "expected_binary_sha256"}
     if not isinstance(lock, dict) or set(lock) != fields:
         raise ValueError("Complete immutable Trivy lock required")
-    if lock["upstream_version"] != "0.74.0" or lock["local_version"] != "0.74.0+aios.1":
+    if lock["upstream_version"] != "0.74.0" or lock["local_version"] != "0.74.0+aios.2":
         raise ValueError("Explicit local Trivy identity required")
     if not isinstance(lock["upstream_commit"], str) or not re.fullmatch(r"[a-f0-9]{40}", lock["upstream_commit"]):
         raise ValueError("Immutable source commit required")

@@ -129,7 +129,7 @@ def test_reproducible_local_version_flags(locked):
     command = m.build_command("go", Path("/owned/trivy"), lock)
     assert "-trimpath" in command and "-buildvcs=false" in command
     assert command[-1] == "./cmd/trivy"
-    assert "app.ver=0.74.0+aios.1" in command[command.index("-ldflags") + 1]
+    assert "app.ver=0.74.0+aios.2" in command[command.index("-ldflags") + 1]
 
 
 def test_selected_scope_covers_real_detectors_and_not_all_upstream():
@@ -146,7 +146,7 @@ def test_runtime_preserves_native_trivy_and_all_scanner_modes():
     assert "AS trivy-builder" in dockerfile and "--from=trivy-builder /build/trivy-output/trivy /usr/local/bin/trivy" in dockerfile
     assert "trivy-build-provenance.json" in dockerfile and "TRIVY-LICENSE" in dockerfile
     assert "TRIVY_VERSION=0.74.0" in installer
-    assert '"${TRIVY_VERSION}+aios.1"' in installer
+    assert '"${TRIVY_VERSION}+aios.2"' in installer
     assert "trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" not in installer
     assert '_command_for("trivy", root)' in verifier and '_run_source_tool("trivy", root' in verifier
     assert "default_secret_rules_not_disabled" in verifier
