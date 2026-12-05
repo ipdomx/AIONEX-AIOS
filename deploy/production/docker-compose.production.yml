@@ -768,6 +768,7 @@ services:
       PROJECT_AI_LIVE_RUNTIME_ENABLED: "true"
       PROJECT_AI_MODEL_REFRESH_ENABLED: "false"
       PROJECT_EXECUTION_NPM_CACHE: /var/lib/aionex/project-npm-cache
+      PROJECT_SANDBOX_JOBS_ROOT: /var/lib/aionex/project-sandbox-jobs
       PROJECT_EXECUTION_WORKER_CAPACITY: "${PROJECT_EXECUTION_WORKER_CAPACITY:-3}"
       PROJECT_EXECUTION_TENANT_ACTIVE_LIMIT: "${PROJECT_EXECUTION_TENANT_ACTIVE_LIMIT:-6}"
     command: ["python", "-m", "app.services.project_execution_worker"]
@@ -781,6 +782,7 @@ services:
       - ${AIOS_PHASE22B_REFERENCE_HOST_DIR:-/var/tmp/aionex-phase22b/sandbox-output/local-qwen3-8b}:/run/references/phase22b/local-qwen3-8b:ro
       - project_execution_data:/var/lib/aionex/project-executions
       - project_npm_cache_data:/var/lib/aionex/project-npm-cache
+      - project_sandbox_jobs:/var/lib/aionex/project-sandbox-jobs
       - three_d_asset_data:/var/lib/aionex/three-d-assets:ro
     depends_on:
       backend:
@@ -789,6 +791,36 @@ services:
       test: ["CMD", "python", "-m", "app.services.project_execution_worker", "--healthcheck"]
       interval: 30s
       timeout: 15s
+      retries: 3
+      start_period: 20s
+
+  # Builder plan C1: checks model-written project files. No network, no env
+  # file or secrets, read-only root, non-root uid, only the jobs volume.
+  project-sandbox:
+    profiles: ["ai-execution"]
+    image: aionex-aios-project-worker:local
+    restart: unless-stopped
+    user: "1000:1000"
+    entrypoint: ["python", "-m", "app.services.project_sandbox"]
+    command: ["--worker"]
+    mem_limit: 1g
+    cpus: "1.0"
+    pids_limit: 256
+    environment:
+      PYTHONPATH: /app
+      PYTHONDONTWRITEBYTECODE: "1"
+      PROJECT_SANDBOX_JOBS_ROOT: /var/lib/aionex/project-sandbox-jobs
+    volumes:
+      - project_sandbox_jobs:/var/lib/aionex/project-sandbox-jobs
+    network_mode: "none"
+    read_only: true
+    tmpfs: ["/tmp:rw,nosuid,nodev,size=256m"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.services.project_sandbox", "--healthcheck"]
+      interval: 30s
+      timeout: 10s
       retries: 3
       start_period: 20s
 
@@ -1086,6 +1118,7 @@ volumes:
   backup_data:
   project_execution_data:
   project_npm_cache_data:
+  project_sandbox_jobs:
   studio_asset_data:
   three_d_asset_data:
   three_d_conversion_spool:

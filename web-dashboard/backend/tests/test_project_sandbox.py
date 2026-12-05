@@ -134,3 +134,19 @@ def test_submit_times_out_cleanly_without_a_sandbox(tmp_path: Path) -> None:
     jobs.mkdir()
     result = sb.submit_job(GOOD, jobs_root=jobs, timeout=0.3, poll=0.05)
     assert result["passed"] is False and result["timed_out"] is True
+
+
+def test_sandbox_service_is_isolated_in_both_compose_files() -> None:
+    import yaml
+
+    root = Path(__file__).resolve().parents[3]
+    for compose in ("web-dashboard/docker-compose.production.yml", "deploy/production/docker-compose.production.yml"):
+        services = yaml.safe_load((root / compose).read_text(encoding="utf-8"))["services"]
+        sandbox = services["project-sandbox"]
+        assert sandbox["network_mode"] == "none"
+        assert sandbox["read_only"] is True and sandbox["cap_drop"] == ["ALL"]
+        assert sandbox["user"] == "1000:1000"
+        assert "env_file" not in sandbox and "networks" not in sandbox
+        assert [v.split(":")[0] for v in sandbox["volumes"]] == ["project_sandbox_jobs"]
+        assert not any("SECRET" in key or "KEY" in key or "PASSWORD" in key for key in sandbox["environment"])
+        assert "project_sandbox_jobs:/var/lib/aionex/project-sandbox-jobs" in services["project-worker"]["volumes"]
