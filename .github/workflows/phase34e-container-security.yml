@@ -21,7 +21,7 @@ jobs:
       - name: Prepare artifact directory
         run: mkdir -p artifacts
       - name: Generate CycloneDX SBOM
-        uses: anchore/sbom-action@3ad7283483fc7af8ff2b4ea19663c2d5ca935e26
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
         with:
           image: aionex-aios-backend:phase34e
           format: cyclonedx-json
