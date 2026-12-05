@@ -9,7 +9,7 @@
     {
       "env_profile": ".env.production.example",
       "affected_service_definition_count": 22,
-      "base_compose_sha256": "76d3d4a7737019e18bcf07c4f226654b8b0eb8b7028dd40013949f5be674dd80",
+      "base_compose_sha256": "3504a7c01abf52f7c7c58d8289383ea7e54bf463e260f61ab73177d2f900b7d2",
       "compose_profile_scope": "*",
       "compose_version": "2.40.3+ds1-0ubuntu1~24.04.1",
       "contract_sha256": "b40b03f52000cb537995d1e82f552c7f9ca65e073cdeea634f2b0975d3f06d07",
@@ -26,7 +26,7 @@
     {
       "env_profile": ".env.production",
       "affected_service_definition_count": 22,
-      "base_compose_sha256": "76d3d4a7737019e18bcf07c4f226654b8b0eb8b7028dd40013949f5be674dd80",
+      "base_compose_sha256": "3504a7c01abf52f7c7c58d8289383ea7e54bf463e260f61ab73177d2f900b7d2",
       "compose_profile_scope": "*",
       "compose_version": "2.40.3+ds1-0ubuntu1~24.04.1",
       "contract_sha256": "b40b03f52000cb537995d1e82f552c7f9ca65e073cdeea634f2b0975d3f06d07",
@@ -89,6 +89,6 @@
     "security_audit": "passed",
     "repository_security_audit": "passed"
   },
-  "reconciled_at": "2026-10-24T13:55:00Z",
-  "reconciliation": "FR23 top-level Compose secret reordered after networks so recovery inventory remains limited to named volumes; retained render hash refreshed without weakening tests."
+  "reconciled_at": "2026-12-06T12:00:00Z",
+  "reconciliation": "Builder C1 added the isolated project-sandbox service and project_sandbox_jobs spool volume; validator re-run on the server for both env profiles returned FR06B2_COMPOSE_OVERLAY_PASS with 54 protected mounts, 22 affected services and no unrelated drift; retained render hash refreshed without weakening tests."
 }

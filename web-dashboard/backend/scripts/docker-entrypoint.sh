@@ -171,6 +171,13 @@ if [ "$(id -u)" = "0" ]; then
         install -d -m 0700 -o aionex -g aionex "$project_npm_cache"
     fi
 
+    # Builder plan C1: the jobs volume shared with the network-less
+    # project-sandbox container (same aionex uid, no secrets mounted there).
+    project_sandbox_jobs="${PROJECT_SANDBOX_JOBS_ROOT:-}"
+    if [ -n "$project_sandbox_jobs" ]; then
+        install -d -m 0700 -o aionex -g aionex "$project_sandbox_jobs"
+    fi
+
     portal_asset_root="${PORTAL_ASSET_ROOT-/var/lib/aionex/portal-assets}"
     if [ -n "$portal_asset_root" ]; then
         if ! install -d -m 0700 -o aionex -g aionex "$portal_asset_root" 2>/dev/null; then

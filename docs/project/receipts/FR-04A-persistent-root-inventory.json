@@ -184,6 +184,16 @@
       "observed_bytes": 0,
       "observed_files": 0,
       "note": "FR-16D/roadmap 2.4: transient three-d-worker <-> three-d-converter request spool; finished requests are deleted by both sides and stale entries are collected after 15 minutes. Durable exports live in three_d_asset_data."
+    },
+    {
+      "name": "project_sandbox_jobs",
+      "runtime_name": "web-dashboard_project_sandbox_jobs",
+      "class": "runtime_spool",
+      "required_recovery": "exclude_ephemeral",
+      "current_coverage": "intentionally_excluded",
+      "observed_bytes": 0,
+      "observed_files": 0,
+      "note": "Builder C1: transient project-worker <-> project-sandbox job spool; request files are deleted after checking and finished jobs are collected after 10 minutes. Durable project outputs live in project_execution_data."
     }
   ],
   "runtime_extra_mounts": [
