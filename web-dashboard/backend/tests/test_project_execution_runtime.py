@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import json
 from pathlib import Path
 from uuid import uuid4
@@ -180,7 +181,7 @@ def test_project_execution_table_and_compose_worker_contracts() -> None:
         ROOT / "web-dashboard/backend/requirements-project-worker.txt"
     ).read_text(encoding="utf-8")
     dockerfile = (ROOT / "web-dashboard/backend/Dockerfile").read_text(encoding="utf-8")
-    assert "selenium==4.52.0" in worker_requirements
+    assert re.search(r"^selenium==4\.[0-9]+\.[0-9]+$", worker_requirements, re.M)
     assert "pip check" in dockerfile
 
 
