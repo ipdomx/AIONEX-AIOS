@@ -43,7 +43,7 @@ def read_lock(folder: Path) -> dict[str, Any]:
               "build_date", "expected_binary_sha256", "upstream_files", "source_patches"}
     if not isinstance(value, dict) or set(value) != fields:
         raise ValueError("Incomplete build lock")
-    if value["upstream_version"] != "0.119.0" or value["local_version"] != "0.119.0+aios.2":
+    if value["upstream_version"] != "0.119.0" or value["local_version"] != "0.119.0+aios.3":
         raise ValueError("Explicit local identity required")
     if not isinstance(value["upstream_commit"], str) or not re.fullmatch(r"[0-9a-f]{40}", value["upstream_commit"]):
         raise ValueError("Immutable source required")

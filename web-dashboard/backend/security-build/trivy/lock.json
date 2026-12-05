@@ -3,13 +3,13 @@
   "upstream_commit": "e1fd17a0ea4a8cf24bc4b4dd7e2cfbf4bb31b994",
   "source_url": "https://codeload.github.com/aquasecurity/trivy/tar.gz/e1fd17a0ea4a8cf24bc4b4dd7e2cfbf4bb31b994",
   "source_sha256": "285594b257470eb444fd2836be95a835565ee600382320c977b3993d8efbb767",
-  "local_version": "0.74.0+aios.1",
+  "local_version": "0.74.0+aios.2",
   "toolchain_version": "go1.26.8",
   "toolchain_url": "https://go.dev/dl/go1.26.8.linux-amd64.tar.gz",
   "toolchain_sha256": "d0f743b33e8d8945e6b1f432edd15785c70507121d6e2a723b21285eddf8b57b",
   "files": {
-    "go.mod": "ae95833ac67b3f5342f26cd922913d97bdbda20a82ca997db7e1f5d21d635ec7",
-    "go.sum": "320ef6341dd0333e090d0ef8c3c1ecf251eccb444979350fe558406a95e49d8b"
+    "go.mod": "ff84547d13bee06cc4a6de4fbf9a347096c056b8291fda8d28f87ca2db7e8b68",
+    "go.sum": "3af3bd2d19c5c0a0e4b0d1426013c52a075b7ed3c3fcb19abd386c81338e22aa"
   },
   "upstream_files": {
     "go.mod": "85697654fc5fea7d0a0082920bed1116af5d06dbd2be0fcc0c281b68a35c8e33",
@@ -23,5 +23,5 @@
     "github.com/go-git/go-git/v5": "v5.19.2",
     "oras.land/oras-go/v2": "v2.6.2"
   },
-  "expected_binary_sha256": "b8f18ec12d3516cfa678b40c393e4097796b62dd5ddf4aa4bdb9c98441508c19"
+  "expected_binary_sha256": "f28929a83d34ebb29f1209b959c0a20fbbd63870b9c483b98046849d871a6ab2"
 }

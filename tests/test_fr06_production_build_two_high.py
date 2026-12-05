@@ -148,7 +148,7 @@ def test_module_really_removed_without_losing_completion():
 
 def test_verifier_still_checks_affected_fixed_and_database_integrity():
     text = (SCRIPTS / 'verify_security_grype.py').read_text()
-    assert '0.119.0+aios.2' in text
+    assert '0.119.0+aios.3' in text
     assert 'GRYPE_DB_VALIDATE_BY_HASH_ON_START="true"' in text
     assert 'GRYPE_DB_VALIDATE_AGE="true"' in text
     assert '"affected", "1.2.5", True' in text
