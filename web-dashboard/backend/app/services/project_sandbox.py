@@ -205,10 +205,11 @@ def check_html(root: Path, page: str, text: str, existing: set[str]) -> list[Fin
 # ------------------------------------------------------------------------- scripts
 
 
-def _limited(seconds: int, memory_mb: int):
+def _limited(seconds: int):
+    # Memory is capped by the sandbox container itself: V8 reserves a large
+    # virtual address space up front, so RLIMIT_AS would crash node.
     def apply() -> None:  # runs in the child before exec
         resource.setrlimit(resource.RLIMIT_CPU, (seconds, seconds))
-        resource.setrlimit(resource.RLIMIT_AS, (memory_mb * 1024 * 1024,) * 2)
         resource.setrlimit(resource.RLIMIT_FSIZE, (8 * 1024 * 1024,) * 2)
         os.setsid()
     return apply
@@ -221,7 +222,7 @@ def check_javascript(root: Path, path: str, text: str, *, node: str | None) -> l
             result = subprocess.run(
                 [node, "--check", str(root / path)],
                 capture_output=True, text=True, timeout=20, cwd=root,
-                preexec_fn=_limited(15, 1024),
+                preexec_fn=_limited(15),
                 env={"PATH": "/usr/bin:/bin", "HOME": str(root)},
             )
             if result.returncode != 0:
@@ -302,8 +303,12 @@ def check_in_browser(root: Path, pages: Iterable[str]) -> tuple[list[Finding], b
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     findings: list[Finding] = []
+    profile = tempfile.mkdtemp(prefix="aionex-chromium-")
+    os.environ["HOME"] = profile  # the sandbox root filesystem is read-only
     options = Options()
     options.binary_location = chromium
+    options.add_argument(f"--user-data-dir={profile}")
+    options.add_argument(f"--crash-dumps-dir={profile}")
     for flag in ("--headless=new", "--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu",
                  "--disable-background-networking", "--disable-extensions", "--disable-sync",
                  "--no-first-run", "--no-default-browser-check", "--window-size=390,844"):
@@ -329,6 +334,7 @@ def check_in_browser(root: Path, pages: Iterable[str]) -> tuple[list[Finding], b
             driver.quit()
         server.shutdown()
         server.server_close()
+        shutil.rmtree(profile, ignore_errors=True)
 
 
 # ---------------------------------------------------------------------- job queue
