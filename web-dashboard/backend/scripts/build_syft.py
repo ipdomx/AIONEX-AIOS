@@ -45,7 +45,7 @@ def read_lock(folder: Path) -> dict[str, Any]:
     if (not isinstance(lock, dict) or set(lock) != fields or set(lock["files"]) != {"go.mod", "go.sum"}
             or set(lock["upstream_files"]) != {"go.mod", "go.sum"}):
         raise ValueError("Incomplete Syft source lock")
-    if lock["upstream_version"] != "1.52.0" or lock["local_version"] != "1.52.0+aios.1":
+    if lock["upstream_version"] != "1.52.0" or lock["local_version"] != "1.52.0+aios.2":
         raise ValueError("Explicit local identity required")
     if not re.fullmatch(r"[0-9a-f]{40}", lock["upstream_commit"]):
         raise ValueError("Immutable source commit required")

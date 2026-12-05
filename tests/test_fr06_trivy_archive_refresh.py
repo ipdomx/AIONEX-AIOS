@@ -29,7 +29,7 @@ def rehash(dst):
     p.write_text(json.dumps(d))
 
 def test_patched_archive_lock_matches_real_resolved_graph(locked):
-    assert m.read_lock(locked)['local_version']=='0.74.0+aios.1'
+    assert m.read_lock(locked)['local_version']=='0.74.0+aios.2'
     assert 'github.com/moby/go-archive v0.3.0 // indirect' in (locked/'go.mod').read_text()
     assert 'github.com/moby/go-archive v0.3.0 h1:nos4BtzzUIqB406BgQnWGMI4qib9BZ8XUHU+ucv/n1c=' in (locked/'go.sum').read_text()
 
@@ -56,4 +56,4 @@ def test_missing_or_ambiguous_floor_rejected(locked,mutation):
 def test_linked_runtime_module_floor_and_binary_pin_remain_present(locked):
     value=m.read_lock(locked)
     assert value['modules']['google.golang.org/grpc']=='v1.83.2'
-    assert value['expected_binary_sha256']=='b8f18ec12d3516cfa678b40c393e4097796b62dd5ddf4aa4bdb9c98441508c19'
+    assert value['expected_binary_sha256']=='f28929a83d34ebb29f1209b959c0a20fbbd63870b9c483b98046849d871a6ab2'
