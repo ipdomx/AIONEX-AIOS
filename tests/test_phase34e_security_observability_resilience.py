@@ -74,7 +74,7 @@ def test_phase34e_cleanup_spend_and_owner_controls_are_complete():
 
 
 def test_phase34e_supply_chain_gate_pins_actions_and_emits_sbom():
-    approved_sbom_pins = {"3ad7283483fc7af8ff2b4ea19663c2d5ca935e26"}
+    approved_sbom_pins = {"dfcb83b97731532d72be422cbc51ee64adb6fd56"}  # anchore/sbom-action v0.24.4
     approved_trivy_pins = {"ed142fd0673e97e23eac54620cfb913e5ce36c25"}
     for workflow in (WORKFLOW, TRIPOSR_WORKFLOW):
         assert "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" in workflow
