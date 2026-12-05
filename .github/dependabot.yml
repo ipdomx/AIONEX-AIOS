@@ -59,6 +59,9 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # eslint-config-next 15 supports ESLint up to 9; ESLint 10 waits for Next 16.
+      - dependency-name: "eslint"
+        versions: [">=10.0.0"]
     groups:
       frontend-runtime:
         patterns: ["*"]
@@ -92,6 +95,8 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      - dependency-name: "eslint"
+        versions: [">=10.0.0"]
     groups:
       vip-runtime:
         patterns: ["*"]
