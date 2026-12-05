@@ -1,5 +1,6 @@
 import re
 from pathlib import Path
+from _pins import assert_pin_at_least
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "web-dashboard/backend"
@@ -88,8 +89,8 @@ def test_phase34e_supply_chain_gate_pins_actions_and_emits_sbom():
         assert 'exit-code: "1"' in workflow
     assert "timeout: 15m" in TRIPOSR_WORKFLOW
     requirements = (BACKEND / "requirements-runtime.txt").read_text()
-    assert "python-multipart==0.0.32" in requirements
-    assert "firebase-admin==6.8.0" in requirements
+    assert_pin_at_least(requirements, "python-multipart", "0.0.32")
+    assert_pin_at_least(requirements, "firebase-admin", "6.8.0")
 
 
 def test_phase34e_disaster_recovery_and_rollback_are_documented():

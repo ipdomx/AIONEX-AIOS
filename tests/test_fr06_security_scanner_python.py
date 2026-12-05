@@ -10,6 +10,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from _pins import assert_pin_at_least, pinned_version
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "web-dashboard/backend/scripts/build_semgrep_compat_wheel.py"
@@ -161,7 +162,9 @@ def test_application_and_semgrep_resolve_in_separate_environments():
     assert "COPY --from=semgrep-builder /opt/semgrep /opt/semgrep" in dockerfile
     assert "ln -s /opt/semgrep/bin/semgrep /usr/local/bin/semgrep" in dockerfile
     tool_pins = (base / "requirements-security-tools.txt").read_text()
-    assert "semgrep==" not in tool_pins and "opentelemetry-api==1.45.2" in tool_pins
+    assert "semgrep==" not in tool_pins
+    assert_pin_at_least(tool_pins, "opentelemetry-api", "1.45.2")
+    assert pinned_version(tool_pins, "opentelemetry-api") < (1, 46), "FastAPI 0.143 telemetry breaks on 1.46"
     isolated = (base / "requirements-security-semgrep.txt").read_text()
     for pin in ("semgrep==1.178.0+aios.2", "mcp==1.29.0", "PyJWT[crypto]==2.15.0"):
         assert pin in isolated

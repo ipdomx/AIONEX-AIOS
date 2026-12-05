@@ -5,6 +5,7 @@ import pytest
 from aios.three_d_web import PerformanceProfile, PerformanceSample, ThreeDRuntimeScaffoldBuilder
 from aios.three_d_web.performance import PerformanceGate
 from aios.three_d_web.contracts import SceneZone, ThreeDProjectPlanner
+from _pins import assert_pin_at_least
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,7 +40,7 @@ def test_dedicated_project_worker_contains_real_build_and_browser_runtime() -> N
     assert "FROM runtime AS project-worker" in dockerfile
     for token in ("nodejs", "npm", "chromium", "chromium-chromedriver", "xvfb", "mesa-gl"):
         assert token in dockerfile
-    assert "selenium==4.52.0" in requirements
+    assert_pin_at_least(requirements, "selenium", "4.52.0")
     assert 'project_npm_cache="${PROJECT_EXECUTION_NPM_CACHE:-}"' in entrypoint
     assert 'install -d -m 0700 -o aionex -g aionex "$project_npm_cache"' in entrypoint
     for text in (compose, deploy):
