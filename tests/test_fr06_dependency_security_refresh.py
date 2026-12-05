@@ -76,6 +76,8 @@ def test_existing_gpu_install_compatibility_checks_retained() -> None:
 def test_brace_expansion_lock_instances_include_all_new_fixes(path: str, patched: str) -> None:
     lock = json.loads((VIP / "package-lock.json").read_text())
     node = lock["packages"][path]
-    assert node["version"] == patched
+    # At least the patched release, same major line; later fixes are welcome.
+    assert version(node["version"]) >= version(patched)
+    assert version(node["version"])[0] == version(patched)[0]
     assert node["integrity"].startswith("sha512-")
-    assert node["resolved"] == f"https://registry.npmjs.org/brace-expansion/-/brace-expansion-{patched}.tgz"
+    assert node["resolved"] == f"https://registry.npmjs.org/brace-expansion/-/brace-expansion-{node['version']}.tgz"
