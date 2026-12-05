@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import os
-from importlib.metadata import version
 from uuid import uuid4
 
 import pytest
@@ -11,6 +10,7 @@ import redis.asyncio as aioredis
 from app.db import redis as redis_module
 from app.realtime.backplane import RedisRealtimeBackplane
 from app.services.project_execution_admission import _ACQUIRE_SCRIPT, _RELEASE_SCRIPT
+from tests.pinned_versions import assert_installed_pin
 
 
 def _redis_url() -> str:
@@ -22,7 +22,7 @@ def _redis_url() -> str:
 
 @pytest.mark.asyncio
 async def test_redis8_client_and_admission_lua_contract() -> None:
-    assert version("redis") == "8.1.0"
+    assert_installed_pin("redis", 8)
     client = aioredis.from_url(_redis_url(), decode_responses=True, max_connections=8)
     key = f"fr03c2:admission:{uuid4().hex}"
     token_a = uuid4().hex
@@ -46,7 +46,7 @@ async def test_redis8_client_and_admission_lua_contract() -> None:
 
 @pytest.mark.asyncio
 async def test_redis8_realtime_pubsub_contract(monkeypatch) -> None:
-    assert version("redis") == "8.1.0"
+    assert_installed_pin("redis", 8)
     client = aioredis.from_url(_redis_url(), decode_responses=True, max_connections=8)
     delivered: list[tuple[str, dict]] = []
 
