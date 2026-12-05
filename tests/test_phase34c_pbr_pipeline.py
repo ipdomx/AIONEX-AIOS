@@ -35,7 +35,7 @@ def test_compression_policy_is_explicit_and_compatible_by_default():
     assert '{"compat", "meshopt"}' in HANDLER
     assert 'compress = "false" if policy == "compat" else "meshopt"' in HANDLER
     lock = (ROOT / "infra/runpod/hunyuan3d/gltf-tools/package-lock.json").read_text()
-    assert '"@gltf-transform/cli": "4.4.2"' in lock
+    assert '"@gltf-transform/cli": "4.5.1"' in lock
     assert "npm ci --omit=dev --ignore-scripts" in DOCKERFILE
 
 
