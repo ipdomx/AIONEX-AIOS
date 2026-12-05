@@ -28,6 +28,10 @@ updates:
       # Password hashing. 1.9.x comes from new maintainers after years without
       # releases (published as "libpass" in between); review before adopting.
       - dependency-name: "passlib"
+      # strawberry-graphql 0.328+ needs graphql-core 3.3, which graphene 3.4.3
+      # (also installed) does not allow; upgrade the two together by hand.
+      - dependency-name: "strawberry-graphql"
+        versions: [">=0.328.0"]
     groups:
       python-runtime:
         patterns: ["*"]
