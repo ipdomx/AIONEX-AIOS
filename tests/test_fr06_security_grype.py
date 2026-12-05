@@ -121,7 +121,7 @@ def test_local_version_and_reproducible_build_flags(locked):
     args = m.build_command("go", Path("/owned/grype"), lock)
     assert "-trimpath" in args and "-buildvcs=false" in args
     flags = args[args.index("-ldflags") + 1]
-    assert "main.version=0.119.0+aios.2" in flags and lock["upstream_commit"] in flags
+    assert "main.version=0.119.0+aios.3" in flags and lock["upstream_commit"] in flags
     assert lock["build_date"] in flags and args[-1] == "./cmd/grype"
 
 
@@ -190,7 +190,7 @@ def test_docker_runtime_never_installs_fixture_database_or_older_binary():
     assert "grype-build-provenance.json" in text and "GRYPE-LICENSE" in text
     assert "test-fixture-db" not in text
     assert "install_tgz_release anchore/grype" not in install
-    assert '"${GRYPE_VERSION}+aios.2"' in install and "GRYPE_VERSION=0.119.0" in install
+    assert '"${GRYPE_VERSION}+aios.3"' in install and "GRYPE_VERSION=0.119.0" in install
 
 
 def test_native_verifier_retains_checksum_gate_and_real_application_path():

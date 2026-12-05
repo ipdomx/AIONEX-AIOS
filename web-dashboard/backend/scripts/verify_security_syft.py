@@ -37,7 +37,7 @@ def main() -> None:
     from app.services.security_tools import _command_for, _run_source_tool
 
     version = json.loads(invoke(["syft", "version", "-o", "json"]).stdout)
-    assert version["version"] == "1.52.0+aios.1"
+    assert version["version"] == "1.52.0+aios.2"
     expected = {("fixture", "0.0.1"), ("aios-fixture-py", "1.2.3"), ("@aios/fixture-js", "4.5.6"), ("aios-fixture-deb", "7.8.9-1")}
     os.environ["SYFT_CHECK_FOR_APP_UPDATE"] = "false"
     with tempfile.TemporaryDirectory(prefix="aios-syft-fixture-") as temp:
