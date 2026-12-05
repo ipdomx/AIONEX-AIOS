@@ -14,6 +14,9 @@ updates:
     # test-only manifests would erase the negative-control fixture.
     exclude-paths:
       - "tests/security_acceptance_lab/fixtures/vulnerable/**"
+      # Semgrep's isolated venv pins mcp/PyJWT to match the in-house patched
+      # semgrep wheel; it is upgraded together with that wheel.
+      - "requirements-security-semgrep.txt"
     ignore:
       # Major versions change APIs; they are planned and tested by hand.
       - dependency-name: "*"
@@ -35,6 +38,10 @@ updates:
       # firebase-admin pins httpx==0.28.1 exactly; follow firebase-admin.
       - dependency-name: "httpx"
         versions: [">=0.29.0"]
+      # SQLAlchemy 2.1 changes select() typing (mypy fails across services);
+      # a planned upgrade, not a weekly patch.
+      - dependency-name: "sqlalchemy"
+        versions: [">=2.1.0"]
     groups:
       python-runtime:
         patterns: ["*"]
