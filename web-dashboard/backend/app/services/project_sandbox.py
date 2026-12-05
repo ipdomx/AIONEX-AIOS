@@ -28,6 +28,7 @@ Usage inside the sandbox container::
 from __future__ import annotations
 
 import argparse
+import contextlib
 import http.server
 import json
 import os
@@ -404,11 +405,9 @@ def run_worker(jobs_root: Path = DEFAULT_JOBS_ROOT, *, once: bool = False, brows
             claimed.rename(claimed.with_suffix(".done"))
         # Results nobody collected (the submitter timed out) are removed after 10 minutes.
         for stale in jobs_root.glob("*.done"):
-            try:
+            with contextlib.suppress(OSError):  # the submitter may remove it concurrently
                 if time.time() - stale.stat().st_mtime > 600:
                     shutil.rmtree(stale, ignore_errors=True)
-            except OSError:
-                pass
         if once:
             return
         time.sleep(0.5)
