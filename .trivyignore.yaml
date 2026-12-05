@@ -26,7 +26,10 @@ misconfigurations:
 
 vulnerabilities:
   # Accepted risk with expiry: Docker-engine issues in Trivy's module graph that
-  # have no upstream fix. The Trivy CLI runs in the isolated, non-root Security
+  # have no upstream fix. Extended to 2027-03-31 with monthly review, approved by
+  # the owner on 2026-12-06: the shipped trivy binary does not link docker/docker
+  # at all (go version -m), and build_trivy.py fails the build if it ever does.
+  # Review monthly; drop as soon as upstream ships a fix. The Trivy CLI runs in the isolated, non-root Security
   # Lab worker without a Docker daemon, so the engine code is never exercised.
   # (The compress / go-jose / x/net DoS entries were removed on 2026-11-07: all
   # five tools were rebuilt on patched modules with re-pinned binary hashes, T-11.)
@@ -34,12 +37,12 @@ vulnerabilities:
     paths:
       - "web-dashboard/backend/security-build/trivy/go.mod"
     statement: "FR23-T4 docker/docker engine issue, no upstream fix; Trivy runs without a Docker daemon"
-    expired_at: 2026-12-31
+    expired_at: 2027-03-31
   - id: CVE-2026-42306
     paths:
       - "web-dashboard/backend/security-build/trivy/go.mod"
     statement: "FR23-T4 moby engine issue, no upstream fix; Trivy runs without a Docker daemon"
-    expired_at: 2026-12-31
+    expired_at: 2027-03-31
   # Accepted risk with expiry, approved by the owner on 2026-12-04: the `ar`
   # archive reader used by Syft (and Grype through Syft) panics on a negative
   # member size. Availability only (a crafted .deb can crash one scan); no
