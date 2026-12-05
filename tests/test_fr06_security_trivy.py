@@ -152,3 +152,12 @@ def test_runtime_preserves_native_trivy_and_all_scanner_modes():
     assert "default_secret_rules_not_disabled" in verifier
     assert "incompatible_and_missing_db_rejected" in verifier
     assert "fixture_database_not_current_public_feed" in verifier
+
+
+def test_docker_engine_module_is_never_linked_into_trivy():
+    # CVE-2026-41567 / CVE-2026-42306 sit in docker/docker, which go.mod keeps
+    # only for upstream test helpers; the build must prove it is not shipped.
+    script = (ROOT / "web-dashboard/backend/scripts/build_trivy.py").read_text()
+    assert 'f[1] == "github.com/docker/docker"' in script
+    assert 'raise RuntimeError("Docker engine module linked into executable")' in script
+    assert '"docker_engine_module_linked": False' in script
