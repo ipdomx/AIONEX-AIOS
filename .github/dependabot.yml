@@ -32,6 +32,9 @@ updates:
       # (also installed) does not allow; upgrade the two together by hand.
       - dependency-name: "strawberry-graphql"
         versions: [">=0.328.0"]
+      # firebase-admin pins httpx==0.28.1 exactly; follow firebase-admin.
+      - dependency-name: "httpx"
+        versions: [">=0.29.0"]
     groups:
       python-runtime:
         patterns: ["*"]
