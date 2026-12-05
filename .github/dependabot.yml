@@ -25,6 +25,9 @@ updates:
       # security tools image; upgraded together with their patches.
       - dependency-name: "pip"
       - dependency-name: "semgrep"
+      # Password hashing. 1.9.x comes from new maintainers after years without
+      # releases (published as "libpass" in between); review before adopting.
+      - dependency-name: "passlib"
     groups:
       python-runtime:
         patterns: ["*"]
