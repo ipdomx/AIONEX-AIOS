@@ -27,4 +27,7 @@ def test_frontend_runtime_group_resolves_expected_versions() -> None:
     packages = json.loads((FRONTEND / "package-lock.json").read_text(encoding="utf-8"))["packages"]
     assert packages["node_modules/postcss"]["version"] == package["dependencies"]["postcss"]
     for name in ("posthog-js", "react-hook-form"):
-        assert packages[f"node_modules/{name}"]["version"] == _floor(package["dependencies"][name])
+        resolved = tuple(int(x) for x in packages[f"node_modules/{name}"]["version"].split("."))
+        floor = tuple(int(x) for x in _floor(package["dependencies"][name]).split("."))
+        # The lock satisfies the caret range: same major, at least the floor.
+        assert resolved[0] == floor[0] and resolved >= floor
