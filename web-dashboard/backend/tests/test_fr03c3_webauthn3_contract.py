@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import json
 
+from tests.pinned_versions import assert_installed_pin
+
 from webauthn import (
     generate_authentication_options,
     generate_registration_options,
     options_to_json,
 )
 from webauthn.helpers.structs import (
-from tests.pinned_versions import assert_installed_pin
     AuthenticatorAttachment,
     AuthenticatorSelectionCriteria,
     ResidentKeyRequirement,
