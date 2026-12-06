@@ -102,6 +102,12 @@ def build_prompt(
         f"Reviewed product specification (JSON): {str(specification).strip()[:6000]}",
         RULES,
     ]
+    if previous or findings:
+        parts.append(
+            "Your previous answer failed the automatic checks. Fix every problem below and return the "
+            "COMPLETE corrected set of files (all files, not only the changed ones)."
+        )
+        parts.append("Problems: " + json.dumps(_feedback(findings or []), ensure_ascii=False))
     if previous:
         budget = _MAX_PREVIOUS_CHARS
         shown: dict[str, str] = {}
@@ -109,11 +115,6 @@ def build_prompt(
             content = previous[name][: max(0, budget)]
             budget -= len(content)
             shown[name] = content
-        parts.append(
-            "Your previous answer failed the automatic checks. Fix every problem below and return the "
-            "COMPLETE corrected set of files (all files, not only the changed ones)."
-        )
-        parts.append("Problems: " + json.dumps(_feedback(findings or []), ensure_ascii=False))
         parts.append("Previous files: " + json.dumps(shown, ensure_ascii=False))
     return "\n".join(parts)
 
@@ -147,7 +148,7 @@ def parse_files(text: str) -> dict[str, str]:
     for item in items:
         if not isinstance(item, dict):
             raise CodegenFormatError("every file must be an object with path and content")
-        name = str(item.get("path") or "").strip().lstrip("./")
+        name = str(item.get("path") or "").strip().removeprefix("./")
         content = item.get("content")
         if not _FLAT_NAME.fullmatch(name):
             raise CodegenFormatError(f"file name is not allowed: {name[:60]}")
