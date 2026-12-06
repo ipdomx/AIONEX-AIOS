@@ -21,6 +21,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
+from uuid import uuid4
 
 import redis.asyncio as aioredis
 from sqlalchemy import or_, select
@@ -33,6 +34,15 @@ from aios.project_ai_governed_compiler import (
 )
 
 from app.core.config import settings
+from app.services import project_sandbox
+from app.services.project_codegen import (
+    CODEGEN_MAX_TOKENS,
+    CodegenFormatError,
+    codegen_enabled,
+    codegen_max_rounds,
+    run_codegen_loop,
+    write_ai_web,
+)
 from app.services.three_d_project_delivery import ThreeDProjectDeliveryError
 from app.db.models import (
     AuditEvent,
@@ -381,6 +391,7 @@ class DeterministicProjectAIIntegrationRunner:
         governed_compiler: ProjectAIGovernedCompiler | None = None,
         three_d_builder: Any | None = None,
         redis_key_prefix: str = "aionex:project-ai:integration:v1",
+        sandbox_checker: Callable[[Mapping[str, str]], dict[str, Any]] | None = None,
     ) -> None:
         self.session_factory = session_factory
         self.redis_url = str(redis_url or "").strip()
@@ -392,6 +403,7 @@ class DeterministicProjectAIIntegrationRunner:
         self.governed_compiler = governed_compiler
         self.three_d_builder = three_d_builder
         self.redis_key_prefix = str(redis_key_prefix or "").strip()
+        self.sandbox_checker = sandbox_checker or project_sandbox.submit_job
         if not self.redis_url or not self.redis_key_prefix:
             raise ValueError("deterministic Project AI Redis configuration is required")
         if not self.invokers and self.default_invoker is None:
@@ -846,6 +858,32 @@ class DeterministicProjectAIIntegrationRunner:
                             for reason in three_d.get("release_reasons") or ["3D runtime release gate incomplete"]:
                                 blockers.append(f"3D web: {str(reason)[:220]}")
                                 rework_steps.append("Rebuild 3D web and pass browser/performance checks")
+                    ai_web: dict[str, Any] | None = None
+                    if (
+                        execution_mode == "full"
+                        and codegen_enabled()
+                        and coder_text is not None
+                    ):
+                        build_stage("ai_web_codegen", 99)
+                        ai_web = await self._web_codegen(
+                            scope=scope,
+                            policy=policy,
+                            project_name=project_name,
+                            objective=objective,
+                            specification=coder_text,
+                            output_directory=Path(compiled.output_directory),
+                        )
+                        requests_count += int(ai_web.pop("_requests", 0))
+                        total_cost += float(ai_web.pop("_cost_usd", 0.0))
+                        input_tokens += int(ai_web.pop("_input_tokens", 0))
+                        output_tokens += int(ai_web.pop("_output_tokens", 0))
+                        if ai_web.get("path"):
+                            package["ai_web"] = ai_web["path"]
+                            package["ai_web_sha256"] = ai_web["aggregate_sha256"]
+                        release_review["ai_web"] = {
+                            "passed": ai_web.get("passed") is True,
+                            "rounds": len(ai_web.get("rounds") or []),
+                        }
                     release_review["approved"] = approved
                     release_review["status"] = "approved" if approved else "rework_required"
                     release_review["blocking_findings"] = blockers
@@ -864,6 +902,7 @@ class DeterministicProjectAIIntegrationRunner:
                         "workforce": list(compiled.workforce),
                         "delivery_package": package,
                         "three_d_web": three_d,
+                        "ai_web": ai_web,
                         "implementation": compiled.implementation,
                         "governance": compiled.governance,
                         "release_review": release_review,
@@ -936,6 +975,132 @@ class DeterministicProjectAIIntegrationRunner:
             "model_claims_used_as_execution_proof": False,
             "production_modified": False,
         }
+
+    async def _web_codegen(
+        self,
+        *,
+        scope: ProjectAIScope,
+        policy: ProjectAIProviderPolicy,
+        project_name: str,
+        objective: str,
+        specification: str,
+        output_directory: Path,
+    ) -> dict[str, Any]:
+        """Builder C1: model-written web files, checked only in the sandbox.
+
+        Each round is its own durable route plan (one coder task), so the
+        execution budget, provider limits and circuit breakers apply exactly as
+        for the governed tasks. Any failure keeps the governed delivery as is.
+        """
+        totals = {"_requests": 0, "_cost_usd": 0.0, "_input_tokens": 0, "_output_tokens": 0}
+        redis_client = aioredis.from_url(self.redis_url, decode_responses=True, max_connections=4)
+        coordinator = ProjectAISharedCoordinator(redis_client, key_prefix=self.redis_key_prefix)
+        authority = DurableProjectAIAuthority(self.session_factory, coordinator)
+
+        async def generate(prompt: str, number: int) -> str:
+            spec = ProjectAITaskSpec(
+                # Unique per plan: a retried execution must never reuse a finished task id.
+                task_id=f"web_coder_{number}_{uuid4().hex[:8]}",
+                role="coder",
+                task="coding",
+                prompt=prompt,
+                max_tokens=CODEGEN_MAX_TOKENS,
+                require_tools=False,
+                allow_failover=policy.max_fallbacks > 0,
+                max_fallbacks=policy.max_fallbacks,
+            )
+            async with self.session_factory() as session:
+                plan_record = await DurableProjectAIRouteStore(session).create_plan(
+                    scope, (spec,), policy
+                )
+                await session.commit()
+                plan_id = plan_record.id
+            routes = {row.task_id: row for row in await self._task_routes(plan_id)}
+            route = routes.get(spec.task_id)
+            if route is None:
+                raise ProjectAIIntegrationError("codegen route is missing")
+            for candidate_index in range(len(route.candidates)):
+                try:
+                    permit = await authority.begin_attempt(
+                        scope, task_id=spec.task_id, candidate_index=candidate_index
+                    )
+                except (
+                    ProjectAIProviderRateLimited,
+                    ProjectAIProviderConcurrencyLimited,
+                    ProjectAIProviderCircuitOpen,
+                    ProjectAIBudgetExceeded,
+                ):
+                    continue
+                invoker = self.invokers.get((permit.provider_type, permit.model)) or self.default_invoker
+                totals["_requests"] += 1
+                invocation = ProjectAIInvocation(
+                    scope=scope,
+                    task_id=spec.task_id,
+                    role=spec.role,
+                    task=spec.task,
+                    provider_id=permit.provider_id,
+                    provider=permit.provider_type,
+                    model=permit.model,
+                    evidence_ref=str(route.candidates[candidate_index].get("evidence_ref") or ""),
+                    prompt=spec.prompt,
+                    system_prompt=spec.system_prompt,
+                    memory=(),
+                    max_tokens=spec.max_tokens,
+                )
+                try:
+                    if invoker is None:
+                        raise ProjectAIInvocationFailure("provider_adapter_unavailable")
+                    response = await invoker(invocation)
+                except ProjectAIInvocationFailure as exc:
+                    failure = exc
+                except Exception:
+                    failure = ProjectAIInvocationFailure("provider_transport")
+                else:
+                    await authority.finish_attempt(
+                        permit,
+                        success=True,
+                        actual_cost_usd=response.cost_usd,
+                        latency_ms=response.latency_ms,
+                    )
+                    totals["_cost_usd"] += response.cost_usd
+                    totals["_input_tokens"] += response.input_tokens
+                    totals["_output_tokens"] += response.output_tokens
+                    return response.text
+                await authority.finish_attempt(
+                    permit,
+                    success=False,
+                    actual_cost_usd=failure.cost_usd,
+                    latency_ms=failure.latency_ms,
+                    error_code=failure.error_code,
+                )
+                totals["_cost_usd"] += failure.cost_usd
+            raise ProjectAIIntegrationError("no approved provider route produced web files")
+
+        async def check(files: Mapping[str, str]) -> dict[str, Any]:
+            return await asyncio.to_thread(self.sandbox_checker, dict(files))
+
+        try:
+            outcome = await run_codegen_loop(
+                generate=generate,
+                check=check,
+                project_name=project_name,
+                objective=objective,
+                specification=specification,
+                max_rounds=codegen_max_rounds(),
+            )
+        finally:
+            closer = getattr(redis_client, "aclose", None) or redis_client.close
+            await closer()
+        evidence: dict[str, Any] = {"enabled": True, **outcome.evidence(), **totals}
+        if outcome.passed:
+            try:
+                written = await asyncio.to_thread(write_ai_web, output_directory, outcome.files)
+            except (CodegenFormatError, OSError):
+                evidence["passed"] = False
+                evidence["stopped_reason"] = "write_failed"
+            else:
+                evidence.update(written)
+        return evidence
 
     async def _load_scope(
         self,
