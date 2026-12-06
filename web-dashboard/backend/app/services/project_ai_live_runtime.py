@@ -27,6 +27,7 @@ from app.services.project_ai_access_policy import (
 from aios.project_ai_governed_compiler import ProjectAIGovernedCompiler
 from aios.controlled_project_builder import ControlledProjectBuilder
 from aios.project_ai_compact_spec import compact_project_schema
+from app.services.project_codegen import CODEGEN_PREFIX, codegen_schema
 from app.services.project_ai_structured_adapter import (
     execute_bounded_project_ollama_role,
     execute_structured_project_coder,
@@ -193,16 +194,23 @@ class ProjectAILiveProviderInvoker:
                         provider.type == "ollama"
                         and invocation.prompt.startswith("AIONEX_COMPACT_PROJECT_SPEC_V1:")
                     )
+                    # Builder C1: the model writes web files that are only ever
+                    # checked inside the isolated project-sandbox service.
+                    web_codegen = invocation.prompt.startswith(CODEGEN_PREFIX)
+                    if web_codegen:
+                        coder_schema = codegen_schema()
+                    elif local_compact:
+                        coder_schema = compact_project_schema()
+                    else:
+                        coder_schema = ControlledProjectBuilder._schema()
                     result = await execute_structured_project_coder(
                         provider,
                         agent,
                         invocation.prompt,
-                        project_coder_max_tokens=invocation.max_tokens if local_compact else 3072,
-                        project_coder_schema=(
-                            compact_project_schema()
-                            if local_compact
-                            else ControlledProjectBuilder._schema()
+                        project_coder_max_tokens=(
+                            invocation.max_tokens if (local_compact or web_codegen) else 3072
                         ),
+                        project_coder_schema=coder_schema,
                     )
                 elif (
                     provider.type == "ollama"

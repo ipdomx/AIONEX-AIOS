@@ -129,6 +129,7 @@ class _PageParser(HTMLParser):
         self.refs: list[tuple[str, str]] = []  # (tag/attr, url)
         self.inline_scripts = 0
         self.inline_handlers: set[str] = set()
+        self.inline_styles = 0
         self._in_script_inline = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
@@ -140,6 +141,8 @@ class _PageParser(HTMLParser):
         for name in values:
             if name.startswith("on"):
                 self.inline_handlers.add(name)
+        if tag == "style" or "style" in values:
+            self.inline_styles += 1
         if tag == "script":
             if values.get("src"):
                 self.refs.append(("script", values["src"]))
@@ -191,6 +194,8 @@ def check_html(root: Path, page: str, text: str, existing: set[str]) -> list[Fin
     if parser.inline_handlers:
         names = ", ".join(sorted(parser.inline_handlers)[:5])
         findings.append(Finding(page, "csp", f"inline event handlers ({names}) are blocked; use addEventListener in a .js file"))
+    if parser.inline_styles:
+        findings.append(Finding(page, "csp", "inline <style> blocks and style attributes are blocked by the preview policy; move styles to a .css file"))
     for tag, url in parser.refs:
         parts = urlsplit(url.strip())
         if parts.scheme in {"http", "https"} or url.strip().startswith("//"):

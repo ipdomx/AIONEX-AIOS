@@ -101,17 +101,31 @@ def verify_preview_token(token: str, *, secret: str, now_epoch: int | None = Non
 
 
 def preview_source_root(evidence_path: str | None) -> Path | None:
-    """The delivered source folder of a completed execution, or None."""
+    """The delivered interface folder of a completed execution, or None.
+
+    A model-written interface that passed the isolated sandbox (Builder C1,
+    ``delivery-package/ai-web``) is preferred; otherwise the governed source.
+    """
     if not evidence_path:
         return None
     try:
         evidence = Path(evidence_path).resolve(strict=True)
-        source = (evidence / "delivery-package" / "source").resolve(strict=True)
     except (OSError, RuntimeError):
         return None
-    if evidence not in source.parents or not source.is_dir():
-        return None
-    return source
+    for folder in ("ai-web", "source"):
+        candidate = evidence / "delivery-package" / folder
+        try:
+            if candidate.is_symlink():
+                continue
+            source = candidate.resolve(strict=True)
+        except (OSError, RuntimeError):
+            continue
+        if evidence not in source.parents or not source.is_dir():
+            continue
+        if folder == "ai-web" and not (source / "index.html").is_file():
+            continue
+        return source
+    return None
 
 
 def preview_file(source: Path, name: str) -> tuple[bytes, str] | None:

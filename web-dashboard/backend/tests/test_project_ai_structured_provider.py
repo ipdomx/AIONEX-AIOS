@@ -63,7 +63,7 @@ async def test_reviewed_coder_structured_request_is_bounded_and_no_model_network
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("tokens", [None, 0, 255, 4097, True, "3072"])
+@pytest.mark.parametrize("tokens", [None, 0, 255, 8193, True, "3072"])
 async def test_invalid_coder_token_override_and_schema_cannot_make_network_call(
     monkeypatch: pytest.MonkeyPatch, tokens,
 ) -> None:
