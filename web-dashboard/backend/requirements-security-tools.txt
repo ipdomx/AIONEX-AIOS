@@ -2,7 +2,7 @@
 # Semgrep has a separate environment; its OpenTelemetry pins conflict with Google API Core.
 bandit==1.9.4
 pip-audit==2.10.1
-schemathesis==4.34.4
+schemathesis==4.35.3
 msgpack==1.2.4
 opentelemetry-api==1.45.3
 setuptools==84.2.1
