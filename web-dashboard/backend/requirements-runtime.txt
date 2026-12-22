@@ -36,7 +36,6 @@ phonenumbers==9.0.44
 webauthn==3.0.1
 pytz==2026.6
 python-dateutil==2.9.0.post0
-orjson==3.13.0
 defusedxml==0.7.1
 prometheus-client==0.26.0
 structlog==24.4.0
