@@ -281,3 +281,61 @@ async def test_runner_codegen_rounds_use_durable_routes_and_keep_governed_delive
         assert result["release_review"]["ai_web"]["passed"] is fixable
     finally:
         await _cleanup_org(org)
+
+
+# ------------------------------------------- project identity (We control E2E)
+# Found in the first production run (2026-12-23): the model titled "We control"
+# as "AIONEX Connect" and used near-but-wrong colours. The loop must check the
+# reviewed identity and feed it back like any sandbox finding.
+
+WE_CONTROL = {"name": "We control", "colours": ["#0A0A0A", "#DC2626", "#FFFFFF", "#2563EB"], "language": "ar"}
+WRONG_BRAND = {
+    "index.html": GOOD_FILES["index.html"].replace("متجر الورد", "AIONEX Connect"),
+    "styles.css": "body{background:#000000;color:#ffffff}h1{color:#E63946}",
+    "app.js": GOOD_FILES["app.js"],
+    "logo.svg": GOOD_FILES["logo.svg"],
+}
+RIGHT_BRAND = {
+    "index.html": GOOD_FILES["index.html"].replace("متجر الورد", "We control"),
+    "styles.css": ":root{--a:#0a0a0a;--b:#DC2626;--c:#FFFFFF;--d:#2563eb}body{background:var(--a)}",
+    "app.js": GOOD_FILES["app.js"],
+    "logo.svg": GOOD_FILES["logo.svg"],
+}
+
+
+def test_identity_check_flags_wrong_brand_colours_and_language() -> None:
+    findings = codegen.identity_findings(WRONG_BRAND, WE_CONTROL)
+    kinds = {f["kind"] for f in findings}
+    text = " ".join(f["message"] for f in findings)
+    assert kinds == {"identity"}
+    assert "We control" in text and "#DC2626" in text and "#2563EB" in text
+    assert codegen.identity_findings(RIGHT_BRAND, WE_CONTROL) == []
+    english = dict(RIGHT_BRAND, **{"index.html": RIGHT_BRAND["index.html"].replace('lang="ar"', 'lang="en"')})
+    assert any("language" in f["message"] for f in codegen.identity_findings(english, WE_CONTROL))
+    assert codegen.identity_findings(WRONG_BRAND, None) == []
+
+
+def test_prompt_states_the_exact_identity() -> None:
+    prompt = codegen.build_prompt(project_name="We control", objective="x" * 20, specification="{}", identity=WE_CONTROL)
+    assert "We control" in prompt and "#DC2626" in prompt and "#2563EB" in prompt and "rtl" in prompt
+
+
+def test_loop_feeds_identity_findings_back_until_the_brand_is_right() -> None:
+    answers = [_answer(WRONG_BRAND), _answer(RIGHT_BRAND)]
+    prompts: list[str] = []
+
+    async def generate(prompt: str, number: int) -> str:
+        prompts.append(prompt)
+        return answers[number - 1]
+
+    async def checker(files):
+        return local_sandbox(files)
+
+    outcome = _run(codegen.run_codegen_loop(
+        generate=generate, check=checker, project_name="We control", objective="x" * 20,
+        specification="{}", max_rounds=3, identity=WE_CONTROL,
+    ))
+    assert outcome.passed is True and outcome.files == RIGHT_BRAND
+    assert [r["result"] for r in outcome.rounds] == ["failed", "passed"]
+    assert "AIONEX Connect" not in prompts[1].split("Problems:")[0]
+    assert "identity" in prompts[1] and "#DC2626" in prompts[1]
