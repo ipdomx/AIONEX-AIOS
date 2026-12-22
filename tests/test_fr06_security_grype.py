@@ -190,7 +190,7 @@ def test_docker_runtime_never_installs_fixture_database_or_older_binary():
     assert "grype-build-provenance.json" in text and "GRYPE-LICENSE" in text
     assert "test-fixture-db" not in text
     assert "install_tgz_release anchore/grype" not in install
-    assert '"${GRYPE_VERSION}+aios.3"' in install and "GRYPE_VERSION=0.119.0" in install
+    assert '"${GRYPE_VERSION}+aios.4"' in install and "GRYPE_VERSION=0.119.0" in install
 
 
 def test_native_verifier_retains_checksum_gate_and_real_application_path():

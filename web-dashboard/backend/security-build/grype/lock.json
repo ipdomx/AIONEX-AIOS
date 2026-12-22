@@ -8,20 +8,20 @@
   "toolchain_url": "https://go.dev/dl/go1.27.1.linux-amd64.tar.gz",
   "toolchain_sha256": "63d339f0da5ab53635a56f2490a7984dfe12dfcff22ad749f63edaf590168445",
   "files": {
-    "go.mod": "701630868920b5b0f503fb93eca27c6b510cbcbc7d008ff4566ab2062ed275dd",
-    "go.sum": "fb10b99cb08067e6943b9b25da2629e31b92e53011c77be78196d9e1d01a076a"
+    "go.mod": "18725e7a8fe3314317ed6c04f6d1d22aa20e4ada38591a34934dbc0389ce9c74",
+    "go.sum": "dddec33ff1bc5bad5f4b2de4aee39263efd827fb069f9836fd111243e2c0c7be"
   },
   "modules": {
     "github.com/go-git/go-git/v5": "v5.19.2",
-    "golang.org/x/crypto": "v0.58.0",
-    "golang.org/x/mod": "v0.41.0",
-    "golang.org/x/net": "v0.62.0",
+    "golang.org/x/crypto": "v0.60.0",
+    "golang.org/x/mod": "v0.42.0",
+    "golang.org/x/net": "v0.64.0",
     "google.golang.org/grpc": "v1.83.2",
     "github.com/moby/moby/client": "v0.6.0",
     "github.com/moby/moby/api": "v1.56.0"
   },
   "build_date": "2026-12-05T12:00:00Z",
-  "expected_binary_sha256": "6dd48cab24d38dac11fb5b4c452d8376bc95b99da862097314dccd4ca494ddea",
+  "expected_binary_sha256": "eaab6729c150009dcccb9a553a8963d0de0942ccfd135ae3cb06445f4db428a0",
   "upstream_files": {
     "go.mod": "55dcebbf99c98ecfd8ead7bb622fdc90c6004d535e54f3ec60e5e2118c151d0b",
     "go.sum": "c1407aaae73c62f0c445c06fe76a3b578533002549aaee982d6c1f752174021f"

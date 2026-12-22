@@ -8,8 +8,8 @@
   "toolchain_url": "https://go.dev/dl/go1.26.8.linux-amd64.tar.gz",
   "toolchain_sha256": "d0f743b33e8d8945e6b1f432edd15785c70507121d6e2a723b21285eddf8b57b",
   "files": {
-    "go.mod": "ff84547d13bee06cc4a6de4fbf9a347096c056b8291fda8d28f87ca2db7e8b68",
-    "go.sum": "3af3bd2d19c5c0a0e4b0d1426013c52a075b7ed3c3fcb19abd386c81338e22aa"
+    "go.mod": "e8f5fb28d103ddb6e3e410a5f20e988dd4ae68d73ab3860319f13f1140698f47",
+    "go.sum": "78da0a961f61d953764f243f4a772f3fc2e6e22208882576cafd484d3ac6f14c"
   },
   "upstream_files": {
     "go.mod": "85697654fc5fea7d0a0082920bed1116af5d06dbd2be0fcc0c281b68a35c8e33",
@@ -17,11 +17,11 @@
   },
   "modules": {
     "google.golang.org/grpc": "v1.83.2",
-    "golang.org/x/crypto": "v0.58.0",
-    "golang.org/x/net": "v0.62.0",
-    "golang.org/x/mod": "v0.41.0",
+    "golang.org/x/crypto": "v0.60.0",
+    "golang.org/x/net": "v0.64.0",
+    "golang.org/x/mod": "v0.42.0",
     "github.com/go-git/go-git/v5": "v5.19.2",
     "oras.land/oras-go/v2": "v2.6.2"
   },
-  "expected_binary_sha256": "f28929a83d34ebb29f1209b959c0a20fbbd63870b9c483b98046849d871a6ab2"
+  "expected_binary_sha256": "29802a003993b9e5ec3673819012c181391c89a9e0c0798ed876330608be61a1"
 }

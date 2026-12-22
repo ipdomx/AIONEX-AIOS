@@ -146,7 +146,7 @@ def test_runtime_preserves_native_trivy_and_all_scanner_modes():
     assert "AS trivy-builder" in dockerfile and "--from=trivy-builder /build/trivy-output/trivy /usr/local/bin/trivy" in dockerfile
     assert "trivy-build-provenance.json" in dockerfile and "TRIVY-LICENSE" in dockerfile
     assert "TRIVY_VERSION=0.74.0" in installer
-    assert '"${TRIVY_VERSION}+aios.2"' in installer
+    assert '"${TRIVY_VERSION}+aios.3"' in installer
     assert "trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" not in installer
     assert '_command_for("trivy", root)' in verifier and '_run_source_tool("trivy", root' in verifier
     assert "default_secret_rules_not_disabled" in verifier

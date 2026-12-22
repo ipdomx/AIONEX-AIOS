@@ -56,4 +56,4 @@ def test_missing_or_ambiguous_floor_rejected(locked,mutation):
 def test_linked_runtime_module_floor_and_binary_pin_remain_present(locked):
     value=m.read_lock(locked)
     assert value['modules']['google.golang.org/grpc']=='v1.83.2'
-    assert value['expected_binary_sha256']=='f28929a83d34ebb29f1209b959c0a20fbbd63870b9c483b98046849d871a6ab2'
+    assert value['expected_binary_sha256']=='29802a003993b9e5ec3673819012c181391c89a9e0c0798ed876330608be61a1'
