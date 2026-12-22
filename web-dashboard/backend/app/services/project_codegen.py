@@ -22,12 +22,13 @@ from pathlib import Path
 from typing import Any
 
 CODEGEN_PREFIX = "AIONEX_WEB_CODEGEN_V1:"
-CODEGEN_MAX_TOKENS = 6144
+# 6144 cut off half of the 10-brief benchmark (2026-12-23); 8192 is the adapter ceiling.
+CODEGEN_MAX_TOKENS = 8192
 CODEGEN_MAX_FILES = 12
 AI_WEB_DIR = "delivery-package/ai-web"
 _FLAT_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,40}\.(?:html|css|js|svg|json|webmanifest)$")
 _MAX_FEEDBACK_FINDINGS = 25
-_MAX_PREVIOUS_CHARS = 40_000
+_MAX_PREVIOUS_CHARS = 16_000  # leaves room for an 8192-token answer in a 16k window
 
 
 class CodegenFormatError(ValueError):
@@ -83,6 +84,8 @@ RULES = (
     "No eval, new Function, document.write or string timers. "
     "Every local link must point to a file you return. "
     "Use the exact brand name, language and colours of the specification. "
+    "Keep it compact so the whole answer fits: at most 4 files (index.html, styles.css, app.js, logo.svg), "
+    "one page with a few sections, short CSS without repeated rules, and no comments. "
     "Answer with one JSON object {\"files\": [{\"path\": ..., \"content\": ...}]} and nothing else."
 )
 
@@ -189,6 +192,11 @@ def parse_files(text: str) -> dict[str, str]:
     try:
         payload = json.loads(raw)
     except ValueError as exc:
+        if raw.startswith("{") and not raw.endswith("}"):
+            raise CodegenFormatError(
+                "the answer was cut off before the end because it was too long; "
+                "write a shorter site (fewer sections, shorter CSS) so the whole JSON fits"
+            ) from exc
         raise CodegenFormatError("answer is not valid JSON") from exc
     items = payload.get("files") if isinstance(payload, dict) else None
     if not isinstance(items, list) or not 1 <= len(items) <= CODEGEN_MAX_FILES:
