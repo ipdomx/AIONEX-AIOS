@@ -121,7 +121,7 @@ def test_local_version_and_reproducible_build_flags(locked):
     args = m.build_command("go", Path("/owned/grype"), lock)
     assert "-trimpath" in args and "-buildvcs=false" in args
     flags = args[args.index("-ldflags") + 1]
-    assert "main.version=0.119.0+aios.3" in flags and lock["upstream_commit"] in flags
+    assert "main.version=0.119.0+aios.4" in flags and lock["upstream_commit"] in flags
     assert lock["build_date"] in flags and args[-1] == "./cmd/grype"
 
 

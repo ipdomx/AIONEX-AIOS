@@ -142,7 +142,7 @@ def test_local_identity_and_reproducible_flags(locked):
     _, lock = locked; command = m.build_command("go", Path("/owned/syft"), lock)
     assert "-trimpath" in command and "-buildvcs=false" in command
     flags = command[command.index("-ldflags") + 1]
-    assert "main.version=1.52.0+aios.2" in flags and lock["upstream_commit"] in flags
+    assert "main.version=1.52.0+aios.3" in flags and lock["upstream_commit"] in flags
     assert command[-1] == "./cmd/syft"
 
 

@@ -1,6 +1,6 @@
 {
   "upstream_version": "0.119.0",
-  "local_version": "0.119.0+aios.3",
+  "local_version": "0.119.0+aios.4",
   "upstream_commit": "b6f5194537747ee7f705f4113069ac9eb269919f",
   "source_url": "https://codeload.github.com/anchore/grype/tar.gz/b6f5194537747ee7f705f4113069ac9eb269919f",
   "source_sha256": "645953a20891e2f129dc6f2bddbb76f978a29abe838cec67babcf56846e9dac7",

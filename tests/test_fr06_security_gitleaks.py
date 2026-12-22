@@ -47,7 +47,7 @@ def bundle(tmp_path, members):
 def test_current_lock_is_complete_and_hash_pinned(tmp_path):
     path, expected = locked(tmp_path)
     assert m.read_lock(path) == expected
-    assert expected["local_version"] == "8.30.1+aios.1"
+    assert expected["local_version"] == "8.30.1+aios.2"
     assert expected["toolchain_version"] == "go1.27.1"
     assert expected["modules"]["golang.org/x/crypto"] == "v0.58.0"
     assert expected["modules"]["golang.org/x/text"] == "v0.43.0"
@@ -156,7 +156,7 @@ def test_full_docker_build_installs_verified_binary_not_old_release():
     installer = (BACKEND / "scripts/install-security-tools.sh").read_text()
     assert "AS gitleaks-builder" in dockerfile
     assert "COPY --from=gitleaks-builder /build/gitleaks-output/gitleaks /usr/local/bin/gitleaks" in dockerfile
-    assert "GITLEAKS_VERSION=8.30.1+aios.1" in installer
+    assert "GITLEAKS_VERSION=8.30.1+aios.2" in installer
     assert "install_tgz_release gitleaks/gitleaks" not in installer
     assert '"$GITLEAKS_SHA256" /usr/local/bin/gitleaks | sha256sum -c -' in installer
     lock = m.read_lock(BACKEND / "security-build/gitleaks")

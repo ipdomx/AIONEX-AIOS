@@ -29,7 +29,7 @@ def rehash(dst):
     p.write_text(json.dumps(d))
 
 def test_patched_archive_lock_matches_real_resolved_graph(locked):
-    assert m.read_lock(locked)['local_version']=='0.74.0+aios.2'
+    assert m.read_lock(locked)['local_version']=='0.74.0+aios.3'
     assert 'github.com/moby/go-archive v0.3.0 // indirect' in (locked/'go.mod').read_text()
     assert 'github.com/moby/go-archive v0.3.0 h1:nos4BtzzUIqB406BgQnWGMI4qib9BZ8XUHU+ucv/n1c=' in (locked/'go.sum').read_text()
 

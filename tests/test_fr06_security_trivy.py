@@ -129,7 +129,7 @@ def test_reproducible_local_version_flags(locked):
     command = m.build_command("go", Path("/owned/trivy"), lock)
     assert "-trimpath" in command and "-buildvcs=false" in command
     assert command[-1] == "./cmd/trivy"
-    assert "app.ver=0.74.0+aios.2" in command[command.index("-ldflags") + 1]
+    assert "app.ver=0.74.0+aios.3" in command[command.index("-ldflags") + 1]
 
 
 def test_selected_scope_covers_real_detectors_and_not_all_upstream():

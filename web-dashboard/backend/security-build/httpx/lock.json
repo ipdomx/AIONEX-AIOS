@@ -3,7 +3,7 @@
   "toolchain_url": "https://go.dev/dl/go1.27.1.linux-amd64.tar.gz",
   "toolchain_sha256": "63d339f0da5ab53635a56f2490a7984dfe12dfcff22ad749f63edaf590168445",
   "upstream_version": "1.12.0",
-  "local_version": "1.12.0+aios.1",
+  "local_version": "1.12.0+aios.2",
   "upstream_commit": "4b6a9a9d476f94a4f3a630f37051f5671ecfb1f8",
   "source_url": "https://codeload.github.com/projectdiscovery/httpx/tar.gz/4b6a9a9d476f94a4f3a630f37051f5671ecfb1f8",
   "source_sha256": "f018fc96c4194aa008f1e305fcdc2bb8ecd5f08d7722ab012077cd3a9ec6a84d",

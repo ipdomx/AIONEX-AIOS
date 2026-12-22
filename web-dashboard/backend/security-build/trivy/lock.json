@@ -3,7 +3,7 @@
   "upstream_commit": "e1fd17a0ea4a8cf24bc4b4dd7e2cfbf4bb31b994",
   "source_url": "https://codeload.github.com/aquasecurity/trivy/tar.gz/e1fd17a0ea4a8cf24bc4b4dd7e2cfbf4bb31b994",
   "source_sha256": "285594b257470eb444fd2836be95a835565ee600382320c977b3993d8efbb767",
-  "local_version": "0.74.0+aios.2",
+  "local_version": "0.74.0+aios.3",
   "toolchain_version": "go1.26.8",
   "toolchain_url": "https://go.dev/dl/go1.26.8.linux-amd64.tar.gz",
   "toolchain_sha256": "d0f743b33e8d8945e6b1f432edd15785c70507121d6e2a723b21285eddf8b57b",

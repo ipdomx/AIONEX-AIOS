@@ -1,6 +1,6 @@
 {
   "upstream_version": "8.30.1",
-  "local_version": "8.30.1+aios.1",
+  "local_version": "8.30.1+aios.2",
   "upstream_commit": "83d9cd684c87d95d656c1458ef04895a7f1cbd8e",
   "source_url": "https://codeload.github.com/gitleaks/gitleaks/tar.gz/83d9cd684c87d95d656c1458ef04895a7f1cbd8e",
   "source_sha256": "6b2638a733b85619dc80bdf28e84e4fed7e526a761ab5c148fbf67695aea2115",

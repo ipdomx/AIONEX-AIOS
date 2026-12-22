@@ -48,7 +48,7 @@ def read_lock(directory: Path) -> dict[str, Any]:
         raise ValueError("Stable pinned Go required")
     if lock["toolchain_url"] != "https://go.dev/dl/" + lock["toolchain_version"] + ".linux-amd64.tar.gz":
         raise ValueError("Unexpected Go input")
-    if lock["upstream_version"] != "1.12.0" or lock["local_version"] != lock["upstream_version"] + "+aios.1":
+    if lock["upstream_version"] != "1.12.0" or lock["local_version"] != lock["upstream_version"] + "+aios.2":
         raise ValueError("Explicit local identity required")
     for value in (lock["source_sha256"], lock["toolchain_sha256"], lock["expected_binary_sha256"], *lock["files"].values()):
         if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
