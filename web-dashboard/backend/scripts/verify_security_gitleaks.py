@@ -25,7 +25,7 @@ def main() -> None:
     executable = Path("/usr/local/bin/gitleaks")
     assert hashlib.sha256(executable.read_bytes()).hexdigest() == "7c8b599cead7b3c8cd4a55aac3a3c1238814f59d08a88b4078b1a18afa100f5b"
     version = invoke([str(executable), "version"])
-    assert version.returncode == 0 and version.stdout.strip() == "8.30.1+aios.1"
+    assert version.returncode == 0 and version.stdout.strip() == "8.30.1+aios.2"
     with tempfile.TemporaryDirectory(prefix="aios-gitleaks-synthetic-") as folder:
         root = Path(folder)
         bad, good, archive = (root / name for name in ["bad", "good", "archive"])

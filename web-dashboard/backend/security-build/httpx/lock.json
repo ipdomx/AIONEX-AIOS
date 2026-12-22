@@ -3,20 +3,20 @@
   "toolchain_url": "https://go.dev/dl/go1.27.1.linux-amd64.tar.gz",
   "toolchain_sha256": "63d339f0da5ab53635a56f2490a7984dfe12dfcff22ad749f63edaf590168445",
   "upstream_version": "1.12.0",
-  "local_version": "1.12.0+aios.1",
+  "local_version": "1.12.0+aios.2",
   "upstream_commit": "4b6a9a9d476f94a4f3a630f37051f5671ecfb1f8",
   "source_url": "https://codeload.github.com/projectdiscovery/httpx/tar.gz/4b6a9a9d476f94a4f3a630f37051f5671ecfb1f8",
   "source_sha256": "f018fc96c4194aa008f1e305fcdc2bb8ecd5f08d7722ab012077cd3a9ec6a84d",
   "files": {
-    "go.mod": "a7c31cb0009b62863e4e3648596ef7b0a277e1acaeb538b6380b618426f60cbf",
-    "go.sum": "b6991e63b53b3b9d05f25999b62acc158720c5626723d00d65014ae2889a726f"
+    "go.mod": "4ed32699f97c2b44d0c0fc03cbeec4ba9cddb47b9b7e407ec9fe8f2515d9b557",
+    "go.sum": "c93b41cb016fdae8cb7eaf0683a84de7c2e279964a7458f7828bcd8c4293423f"
   },
   "modules": {
-    "golang.org/x/crypto": "v0.58.0",
-    "golang.org/x/net": "v0.62.0",
-    "golang.org/x/text": "v0.43.0",
-    "golang.org/x/sys": "v0.49.0",
-    "golang.org/x/sync": "v0.24.0"
+    "golang.org/x/crypto": "v0.60.0",
+    "golang.org/x/net": "v0.64.0",
+    "golang.org/x/text": "v0.44.0",
+    "golang.org/x/sys": "v0.50.0",
+    "golang.org/x/sync": "v0.25.0"
   },
-  "expected_binary_sha256": "6a4886f0729b552599c628bc69c8a8365dff5817550590e671b2c5211a720aad"
+  "expected_binary_sha256": "edbaa4597e6ae7e9a4bff766ec6e55a1addb2158901c9b348ab4c287db7d584b"
 }

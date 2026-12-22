@@ -35,7 +35,7 @@ def test_exact_lock_and_real_repository_lock_accepted(locked):
     assert m.read_lock(folder) == value
     real = m.read_lock(ROOT / "web-dashboard/backend/security-build/syft")
     assert real["toolchain_version"] == "go1.27.1"
-    assert real["modules"]["golang.org/x/crypto"] == "v0.58.0"
+    assert real["modules"]["golang.org/x/crypto"] == "v0.60.0"
 
 
 @pytest.mark.parametrize("field", ["upstream_version", "local_version", "upstream_commit", "source_url", "source_sha256",
@@ -142,7 +142,7 @@ def test_local_identity_and_reproducible_flags(locked):
     _, lock = locked; command = m.build_command("go", Path("/owned/syft"), lock)
     assert "-trimpath" in command and "-buildvcs=false" in command
     flags = command[command.index("-ldflags") + 1]
-    assert "main.version=1.52.0+aios.2" in flags and lock["upstream_commit"] in flags
+    assert "main.version=1.52.0+aios.3" in flags and lock["upstream_commit"] in flags
     assert command[-1] == "./cmd/syft"
 
 
@@ -160,7 +160,7 @@ def test_docker_builder_and_runtime_do_not_install_rejected_official_binary():
     installer = (SCRIPTS / "install-security-tools.sh").read_text()
     assert "AS syft-builder" in dockerfile and "--from=syft-builder /build/syft-output/syft /usr/local/bin/syft" in dockerfile
     assert "syft-build-provenance.json" in dockerfile and "SYFT-LICENSE" in dockerfile
-    assert "SYFT_VERSION=1.52.0" in installer and '"${SYFT_VERSION}+aios.2"' in installer
+    assert "SYFT_VERSION=1.52.0" in installer and '"${SYFT_VERSION}+aios.3"' in installer
     assert "install_tgz_release anchore/syft" not in installer
 
 

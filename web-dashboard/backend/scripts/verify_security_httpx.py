@@ -25,7 +25,7 @@ def main() -> None:
     assert provenance["local_rebuild_not_upstream_binary"] is True
     assert hashlib.sha256(Path(BINARY).read_bytes()).hexdigest() == provenance["binary_sha256"]
     version = subprocess.run([BINARY, "-version"], capture_output=True, text=True, timeout=15, check=False)
-    assert version.returncode == 0 and "v1.12.0+aios.1" in version.stdout + version.stderr
+    assert version.returncode == 0 and "v1.12.0+aios.2" in version.stdout + version.stderr
     requests: list[str] = []
     guard = threading.Lock()
 
@@ -96,7 +96,7 @@ def main() -> None:
         server.server_close()
         thread.join(timeout=5)
         assert not thread.is_alive()
-    print(json.dumps({"status": "PASS", "version": "1.12.0+aios.1", "http_cases": cases,
+    print(json.dumps({"status": "PASS", "version": "1.12.0+aios.2", "http_cases": cases,
                       "actual_application_argument_builder": True, "actual_application_execution_adapter": True,
                       "no_fabricated_vulnerability_findings": True, "invalid_option_rejected": True,
                       "loopback_server_stopped": True, "external_network": False, "production_changed": False,

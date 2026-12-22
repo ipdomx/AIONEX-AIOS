@@ -43,6 +43,23 @@ vulnerabilities:
       - "web-dashboard/backend/security-build/trivy/go.mod"
     statement: "FR23-T4 moby engine issue, no upstream fix; Trivy runs without a Docker daemon"
     expired_at: 2027-03-31
+  # Added 2026-12-22 with the owner's approval, same reasoning and review cadence:
+  # Docker Engine certificate issue, no upstream fix, module not linked.
+  - id: CVE-2026-92543
+    paths:
+      - "web-dashboard/backend/security-build/trivy/go.mod"
+    statement: "FR23-T4 docker/docker engine issue, no upstream fix; not linked into the shipped trivy binary"
+    expired_at: 2027-03-31
+  # Accepted risk with expiry, approved by the owner on 2026-12-22: the advisory
+  # is in the `transformers serve` model server, which the TripoSR RunPod worker
+  # never runs (it only loads the pinned ViT checkpoint). The fixed 5.25.0 needs
+  # huggingface-hub 2.x, so the upgrade waits for a GPU image rebuild with a live
+  # job. Review monthly.
+  - id: CVE-2026-145808
+    paths:
+      - "infra/runpod/triposr/requirements.txt"
+    statement: "FR23-T6 transformers serve issue; TripoSR worker never runs transformers serve"
+    expired_at: 2027-03-31
   # Accepted risk with expiry, approved by the owner on 2026-12-04: the `ar`
   # archive reader used by Syft (and Grype through Syft) panics on a negative
   # member size. Availability only (a crafted .deb can crash one scan); no

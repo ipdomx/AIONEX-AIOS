@@ -103,7 +103,7 @@ def test_only_version_marker_changes(locked):
     original = "package runner\nconst Version = `v1.12.0`\n// Detection code remains.\n"
     p.write_text(original)
     proof = m.label_source(directory, lock)
-    assert p.read_text() == original.replace("v1.12.0", "v1.12.0+aios.1")
+    assert p.read_text() == original.replace("v1.12.0", "v1.12.0+aios.2")
     assert proof["after_sha256"] == m.sha(p)
     assert proof["before_sha256"] != proof["after_sha256"]
 
@@ -138,7 +138,7 @@ def test_fixed_runtime_builder_is_not_overwritten_by_release_download():
     assert "COPY --from=httpx-builder /build/httpx-output/pd-httpx /usr/local/bin/pd-httpx" in source
     assert "httpx-build-provenance.json" in source
     assert "HTTPX_VERSION=1.12.0" in installer
-    assert '"v${HTTPX_VERSION}+aios.1"' in installer
+    assert '"v${HTTPX_VERSION}+aios.2"' in installer
     assert "install_zip_release projectdiscovery/httpx" not in installer
     assert 'mv /usr/local/bin/httpx /usr/local/bin/pd-httpx' not in installer
 
@@ -170,4 +170,4 @@ def test_real_lock_is_stable_and_preserves_test_selection():
     m.test_commands("go")
     assert lock == before
     assert lock["toolchain_version"] == "go1.27.1"
-    assert lock["modules"]["golang.org/x/crypto"] == "v0.58.0"
+    assert lock["modules"]["golang.org/x/crypto"] == "v0.60.0"

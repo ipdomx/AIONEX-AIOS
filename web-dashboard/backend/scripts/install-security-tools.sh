@@ -15,8 +15,8 @@ TRIVY_VERSION=0.74.0
 OSV_VERSION=2.5.0
 SYFT_VERSION=1.52.0
 GRYPE_VERSION=0.119.0
-GITLEAKS_VERSION=8.30.1+aios.1
-GITLEAKS_SHA256=ac59987e0222f1dba63b40cc4333f32140a9f9cb46982d8ac531d8a8031f81a4
+GITLEAKS_VERSION=8.30.1+aios.2
+GITLEAKS_SHA256=4b625fd092b4419e943873c6da2b1eac2de7a7ed56b7850b1a8d8ddcad60bb3e
 COSIGN_VERSION=3.1.3
 TRUFFLEHOG_VERSION=3.96.0
 TESTSSL_VERSION=3.2.4
@@ -100,10 +100,10 @@ tar -xzf nuclei-templates.tar.gz --strip-components=1 -C /opt/nuclei-templates
 install_zip_release projectdiscovery/katana "$KATANA_VERSION" "katana_${KATANA_VERSION}_linux_amd64.zip" "katana-${KATANA_VERSION}-checksums.txt" katana
 # Keep the pinned source-stage binary; the upstream release binary has an older Go.
 [[ -x /usr/local/bin/pd-httpx ]] || { echo "Missing rebuilt httpx" >&2; exit 1; }
-/usr/local/bin/pd-httpx -version 2>&1 | grep -F "v${HTTPX_VERSION}+aios.1" >/dev/null
+/usr/local/bin/pd-httpx -version 2>&1 | grep -F "v${HTTPX_VERSION}+aios.2" >/dev/null
 
 # Preserve the reviewed source-built Trivy; never replace it with the old binary.
-[[ "$(trivy version --format json | jq -r .Version)" == "${TRIVY_VERSION}+aios.2" ]] || { echo "Pinned Trivy build required" >&2; exit 1; }
+[[ "$(trivy version --format json | jq -r .Version)" == "${TRIVY_VERSION}+aios.3" ]] || { echo "Pinned Trivy build required" >&2; exit 1; }
 
 asset="osv-scanner_linux_amd64"
 checksums="osv-scanner_SHA256SUMS"
@@ -113,8 +113,8 @@ verify_asset "$checksums" "$asset"
 install -m 0755 "$asset" /usr/local/bin/osv-scanner
 
 # Keep the source-built Syft; reject an absent or unexpected executable.
-[[ "$(syft version -o json | jq -r .version)" == "${SYFT_VERSION}+aios.2" ]] || { echo "Pinned Syft build required" >&2; exit 1; }
-[[ "$(grype version -o json | jq -r .version)" == "${GRYPE_VERSION}+aios.3" ]] || { echo "Pinned Grype build required" >&2; exit 1; }
+[[ "$(syft version -o json | jq -r .version)" == "${SYFT_VERSION}+aios.3" ]] || { echo "Pinned Syft build required" >&2; exit 1; }
+[[ "$(grype version -o json | jq -r .version)" == "${GRYPE_VERSION}+aios.4" ]] || { echo "Pinned Grype build required" >&2; exit 1; }
 # Already built from verified source in the dedicated stage; never overwrite
 # it with the older upstream release binary containing unpatched Go modules.
 printf '%s  %s\n' "$GITLEAKS_SHA256" /usr/local/bin/gitleaks | sha256sum -c -
