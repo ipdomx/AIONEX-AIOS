@@ -872,6 +872,13 @@ class DeterministicProjectAIIntegrationRunner:
                             objective=objective,
                             specification=coder_text,
                             output_directory=Path(compiled.output_directory),
+                            identity={
+                                "name": project_name,
+                                "colours": list(
+                                    (getattr(compiled, "requirements_coverage", None) or {}).get("colours") or []
+                                ),
+                                "language": (getattr(compiled, "requirements_coverage", None) or {}).get("language"),
+                            },
                         )
                         requests_count += int(ai_web.pop("_requests", 0))
                         total_cost += float(ai_web.pop("_cost_usd", 0.0))
@@ -985,6 +992,7 @@ class DeterministicProjectAIIntegrationRunner:
         objective: str,
         specification: str,
         output_directory: Path,
+        identity: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Builder C1: model-written web files, checked only in the sandbox.
 
@@ -1087,6 +1095,7 @@ class DeterministicProjectAIIntegrationRunner:
                 objective=objective,
                 specification=specification,
                 max_rounds=codegen_max_rounds(),
+                identity=identity,
             )
         finally:
             closer = getattr(redis_client, "aclose", None) or redis_client.close

@@ -94,6 +94,7 @@ def build_prompt(
     specification: str,
     previous: Mapping[str, str] | None = None,
     findings: list[dict[str, Any]] | None = None,
+    identity: Mapping[str, Any] | None = None,
 ) -> str:
     parts = [
         CODEGEN_PREFIX,
@@ -102,6 +103,15 @@ def build_prompt(
         f"Reviewed product specification (JSON): {str(specification).strip()[:6000]}",
         RULES,
     ]
+    wanted = _identity(identity)
+    if wanted:
+        lines = [f"Brand name, written exactly like this in the <title> and the page header: {wanted['name']}."]
+        if wanted["colours"]:
+            lines.append("Use these exact colour values in the CSS: " + ", ".join(wanted["colours"]) + ".")
+        if wanted["language"]:
+            rtl = " with dir=\"rtl\"" if wanted["language"] in _RTL else ""
+            lines.append(f"Interface language: <html lang=\"{wanted['language']}\"{rtl}>.")
+        parts.append("Project identity (checked automatically): " + " ".join(lines))
     if previous or findings:
         parts.append(
             "Your previous answer failed the automatic checks. Fix every problem below and return the "
@@ -129,6 +139,45 @@ def _feedback(findings: list[dict[str, Any]]) -> list[dict[str, str]]:
         }
         for item in blocking[:_MAX_FEEDBACK_FINDINGS]
     ]
+
+
+_RTL = {"ar", "fa", "he", "ur"}
+_HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+_LANG = re.compile(r"<html\b[^>]*\blang\s*=\s*[\"']?([A-Za-z-]+)", re.IGNORECASE)
+
+
+def _identity(identity: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    if not identity:
+        return None
+    name = str(identity.get("name") or "").strip()[:120]
+    if not name:
+        return None
+    colours = [str(c).strip().upper() for c in (identity.get("colours") or []) if _HEX.fullmatch(str(c).strip())]
+    language = str(identity.get("language") or "").strip().lower()[:12]
+    return {"name": name, "colours": colours[:8], "language": language}
+
+
+def identity_findings(files: Mapping[str, str], identity: Mapping[str, Any] | None) -> list[dict[str, str]]:
+    """Check the reviewed project identity (name, colours, language) in the files."""
+    wanted = _identity(identity)
+    if not wanted:
+        return []
+    found: list[dict[str, str]] = []
+    index = files.get("index.html", "")
+    if wanted["name"].casefold() not in index.casefold():
+        found.append({"file": "index.html", "kind": "identity",
+                      "message": f"the brand name must appear exactly as \"{wanted['name']}\" in the title and header"})
+    styles = " ".join(v for k, v in files.items() if k.endswith((".css", ".html", ".svg"))).upper()
+    missing = [c for c in wanted["colours"] if c not in styles]
+    if missing:
+        found.append({"file": "styles.css", "kind": "identity",
+                      "message": "use the project's exact colours; missing: " + ", ".join(missing)})
+    if wanted["language"]:
+        match = _LANG.search(index)
+        if not match or match.group(1).lower().split("-")[0] != wanted["language"].split("-")[0]:
+            found.append({"file": "index.html", "kind": "identity",
+                          "message": f"the interface language must be lang=\"{wanted['language']}\""})
+    return found
 
 
 def parse_files(text: str) -> dict[str, str]:
@@ -191,6 +240,7 @@ async def run_codegen_loop(
     objective: str,
     specification: str,
     max_rounds: int,
+    identity: Mapping[str, Any] | None = None,
 ) -> CodegenOutcome:
     """Write → sandbox check → fix, until the files pass or the rounds run out.
 
@@ -208,6 +258,7 @@ async def run_codegen_loop(
             specification=specification,
             previous=previous,
             findings=findings,
+            identity=identity,
         )
         try:
             text = await generate(prompt, number)
@@ -224,6 +275,12 @@ async def run_codegen_loop(
             continue
         verdict = await check(files)
         findings = list(verdict.get("findings") or [])
+        # The sandbox checks safety and that it runs; the identity check makes
+        # sure it is still *this* project (found in the first production run).
+        wrong_identity = identity_findings(files, identity) if verdict.get("passed") is True else []
+        if wrong_identity:
+            findings += wrong_identity
+            verdict = {**verdict, "passed": False}
         blocking = _feedback(findings)
         outcome.rounds.append(
             {
