@@ -63,6 +63,12 @@ DANGEROUS_JS = (
     (re.compile(r"\bnew\s+Function\s*\("), "new Function() is not allowed"),
     (re.compile(r"\bdocument\.write\s*\("), "document.write() is not allowed"),
     (re.compile(r"\bset(?:Timeout|Interval)\s*\(\s*['\"`]"), "string timers are not allowed"),
+    # Same browser rules as the Security Lab semgrep set (aionex.javascript.*).
+    (re.compile(r"\.(?:innerHTML|outerHTML)\s*=(?!=)(?!\s*(?:'[^'\n]*'|\"[^\"\n]*\")\s*(?:;|$))", re.MULTILINE),
+     "innerHTML/outerHTML with non-constant HTML allows DOM XSS; build elements and set textContent"),
+    (re.compile(r"\.insertAdjacentHTML\s*\("), "insertAdjacentHTML allows DOM XSS; build elements and set textContent"),
+    (re.compile(r"\.postMessage\s*\([^;]*,\s*['\"]\*['\"]"), "postMessage to \"*\" leaks data; name the exact origin"),
+    (re.compile(r"\b(?:fetch|open)\s*\([^)]*['\"]http://"), "plain http:// requests are not allowed; use https or a relative path"),
 )
 JSON_SCRIPT_TYPES = {"application/json", "application/ld+json", "importmap"}
 
