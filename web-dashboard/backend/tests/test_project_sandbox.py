@@ -165,8 +165,8 @@ def test_dom_xss_sinks_match_the_security_lab_rules(tmp_path: Path) -> None:
             "fetch('http://api.example.com/x');\n"
         ),
     }
-    write_files(tmp_path, unsafe)
-    messages = " ".join(f.message for f in check_static_project(tmp_path, browser=False)["findings"] if f.kind == "javascript")
+    sb.write_files(tmp_path, unsafe)
+    messages = " ".join(f.message for f in sb.check_static_project(tmp_path, browser=False)["findings"] if f.kind == "javascript")
     for expected in ("innerHTML", "insertAdjacentHTML", "postMessage", "http://"):
         assert expected in messages, expected
 
@@ -183,5 +183,5 @@ def test_dom_xss_sinks_match_the_security_lab_rules(tmp_path: Path) -> None:
             "fetch('/api/x');\n"
         ),
     }
-    write_files(safe_root, safe)
-    assert [f for f in check_static_project(safe_root, browser=False)["findings"] if f.kind == "javascript"] == []
+    sb.write_files(safe_root, safe)
+    assert [f for f in sb.check_static_project(safe_root, browser=False)["findings"] if f.kind == "javascript"] == []

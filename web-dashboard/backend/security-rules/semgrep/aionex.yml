@@ -34,3 +34,54 @@ rules:
     severity: ERROR
     languages: [php]
     pattern: eval(...)
+  # Browser JavaScript (added 2026-12-23): the ruleset had no client-side rules,
+  # so model-written or user web projects with DOM XSS sinks scanned as clean.
+  - id: aionex.javascript.dom-xss-sink
+    message: Writing non-constant HTML into the page (innerHTML, outerHTML, insertAdjacentHTML, document.write) allows DOM XSS; use textContent or build elements.
+    severity: ERROR
+    languages: [javascript, typescript]
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: $EL.innerHTML = $V
+              - pattern: $EL.outerHTML = $V
+          - pattern-not: $EL.$P = "..."
+          - pattern-not: $EL.$P = `...`
+      - patterns:
+          - pattern: $EL.insertAdjacentHTML($POS, $V)
+          - pattern-not: $EL.insertAdjacentHTML($POS, "...")
+      - patterns:
+          - pattern-either:
+              - pattern: document.write($V)
+              - pattern: document.writeln($V)
+          - pattern-not: document.$W("...")
+  - id: aionex.javascript.dynamic-code
+    message: eval, new Function and string timers execute strings as code and must not receive data.
+    severity: ERROR
+    languages: [javascript, typescript]
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+      - patterns:
+          - pattern-either:
+              - pattern: setTimeout($CODE, ...)
+              - pattern: setInterval($CODE, ...)
+          - metavariable-pattern:
+              metavariable: $CODE
+              pattern-either:
+                - pattern: '"..."'
+                - pattern: '"..." + $X'
+                - pattern: '$X + "..."'
+                - pattern: '`...`'
+  - id: aionex.javascript.postmessage-wildcard
+    message: postMessage with target origin "*" sends data to any embedding page; name the exact origin.
+    severity: WARNING
+    languages: [javascript, typescript]
+    pattern: $W.postMessage($MSG, "*", ...)
+  - id: aionex.javascript.insecure-http-request
+    message: Requests over plain http can be read or changed in transit; use https.
+    severity: WARNING
+    languages: [javascript, typescript]
+    pattern-either:
+      - pattern: fetch("=~/^http:\/\//", ...)
+      - pattern: $XHR.open($M, "=~/^http:\/\//", ...)

@@ -82,6 +82,8 @@ RULES = (
     "No external resources at all: no CDN, web fonts, remote images, analytics or API calls; draw icons and "
     "the logo as inline-file SVG. "
     "No eval, new Function, document.write or string timers. "
+    "Never put data into innerHTML/outerHTML/insertAdjacentHTML: build elements with "
+    "document.createElement and set textContent. No postMessage to \"*\" and no http:// requests. "
     "Every local link must point to a file you return. "
     "Use the exact brand name, language and colours of the specification. "
     "Keep it compact so the whole answer fits: at most 4 files (index.html, styles.css, app.js, logo.svg), "
