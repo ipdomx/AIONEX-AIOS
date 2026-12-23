@@ -110,7 +110,7 @@ def test_repair_prompt_carries_blocking_findings_and_previous_files() -> None:
         ],
     )
     assert "inline script" in repair and "browser missing" not in repair
-    assert "<html>" in repair and "COMPLETE corrected set" in repair
+    assert "<html>" in repair and "only the files you change" in repair
 
 
 # ------------------------------------------------------------------- loop
