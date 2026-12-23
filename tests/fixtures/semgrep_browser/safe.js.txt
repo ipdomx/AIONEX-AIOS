@@ -1,0 +1,8 @@
+// Safe equivalents: none of these may be flagged.
+const query = location.hash.slice(1);
+document.getElementById("out").textContent = query;
+document.getElementById("out").innerHTML = "<b>Static</b>";
+setTimeout(() => console.log(query), 10);
+window.parent.postMessage({ ok: true }, "https://app.example.com");
+fetch("https://api.example.com/orders");
+fetch("/api/orders");

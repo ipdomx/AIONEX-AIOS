@@ -150,3 +150,38 @@ def test_sandbox_service_is_isolated_in_both_compose_files() -> None:
         assert [v.split(":")[0] for v in sandbox["volumes"]] == ["project_sandbox_jobs"]
         assert not any("SECRET" in key or "KEY" in key or "PASSWORD" in key for key in sandbox["environment"])
         assert "project_sandbox_jobs:/var/lib/aionex/project-sandbox-jobs" in services["project-worker"]["volumes"]
+
+
+def test_dom_xss_sinks_match_the_security_lab_rules(tmp_path: Path) -> None:
+    """Same browser-JS rules as Security Lab's semgrep set (2026-12-23): the
+    benchmark's flower shop and clinic built pages with innerHTML templates."""
+    unsafe = {
+        **GOOD,
+        "js/app.js": (
+            "const list = document.getElementById('l');\n"
+            "list.innerHTML = items.map(i => `<li>${i.name}</li>`).join('');\n"
+            "list.insertAdjacentHTML('beforeend', label);\n"
+            "window.parent.postMessage({ a: 1 }, '*');\n"
+            "fetch('http://api.example.com/x');\n"
+        ),
+    }
+    write_files(tmp_path, unsafe)
+    messages = " ".join(f.message for f in check_static_project(tmp_path, browser=False)["findings"] if f.kind == "javascript")
+    for expected in ("innerHTML", "insertAdjacentHTML", "postMessage", "http://"):
+        assert expected in messages, expected
+
+    safe_root = tmp_path / "safe"
+    safe_root.mkdir()
+    safe = {
+        **GOOD,
+        "js/app.js": (
+            "const list = document.getElementById('l');\n"
+            "list.innerHTML = '';\n"
+            "list.innerHTML = \"<b>static</b>\";\n"
+            "const li = document.createElement('li'); li.textContent = name; list.append(li);\n"
+            "window.parent.postMessage({ a: 1 }, 'https://app.example.com');\n"
+            "fetch('/api/x');\n"
+        ),
+    }
+    write_files(safe_root, safe)
+    assert [f for f in check_static_project(safe_root, browser=False)["findings"] if f.kind == "javascript"] == []
