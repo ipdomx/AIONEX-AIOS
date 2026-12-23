@@ -117,8 +117,8 @@ def build_prompt(
         parts.append("Project identity (checked automatically): " + " ".join(lines))
     if previous or findings:
         parts.append(
-            "Your previous answer failed the automatic checks. Fix every problem below and return the "
-            "COMPLETE corrected set of files (all files, not only the changed ones)."
+            "Your previous answer failed the automatic checks. Fix every problem below. Return only the "
+            "files you change; files you do not return are kept exactly as they were. Keep the answer short."
         )
         parts.append("Problems: " + json.dumps(_feedback(findings or []), ensure_ascii=False))
     if previous:
@@ -183,8 +183,12 @@ def identity_findings(files: Mapping[str, str], identity: Mapping[str, Any] | No
     return found
 
 
-def parse_files(text: str) -> dict[str, str]:
-    """Strictly parse the model answer into ``{name: content}``."""
+def parse_files(text: str, *, require_index: bool = True) -> dict[str, str]:
+    """Strictly parse the model answer into ``{name: content}``.
+
+    Repair rounds may return only the changed files (``require_index=False``);
+    the loop merges them over the previous round's files.
+    """
     raw = str(text or "").strip()
     fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", raw, flags=re.DOTALL)
     if fenced:
@@ -214,7 +218,7 @@ def parse_files(text: str) -> dict[str, str]:
         if name in files:
             raise CodegenFormatError(f"file is repeated: {name}")
         files[name] = content
-    if "index.html" not in files:
+    if require_index and "index.html" not in files:
         raise CodegenFormatError("index.html is required")
     return files
 
@@ -259,6 +263,9 @@ async def run_codegen_loop(
     outcome = CodegenOutcome(passed=False)
     previous: dict[str, str] | None = None
     findings: list[dict[str, Any]] = []
+    # Last sandbox/identity findings: kept when a repair round is cut off, so the
+    # model never loses what it still has to fix (benchmark rerun 2026-12-23).
+    open_findings: list[dict[str, Any]] = []
     for number in range(1, max(1, min(5, max_rounds)) + 1):
         prompt = build_prompt(
             project_name=project_name,
@@ -275,10 +282,16 @@ async def run_codegen_loop(
             outcome.stopped_reason = "provider_failed"
             break
         try:
-            files = parse_files(text)
+            changed = parse_files(text, require_index=previous is None)
         except CodegenFormatError as exc:
-            findings = [{"file": "-", "kind": "format", "message": str(exc)}]
-            outcome.rounds.append({"round": number, "result": "format_error", "findings": 1})
+            findings = [{"file": "-", "kind": "format", "message": str(exc)}, *open_findings]
+            outcome.rounds.append({"round": number, "result": "format_error", "findings": len(_feedback(findings))})
+            outcome.final_findings = _feedback(findings)
+            continue
+        files = {**previous, **changed} if previous else changed
+        if len(files) > CODEGEN_MAX_FILES:
+            findings = [{"file": "-", "kind": "format", "message": "answer must contain 1 to 12 files"}, *open_findings]
+            outcome.rounds.append({"round": number, "result": "format_error", "findings": len(_feedback(findings))})
             outcome.final_findings = _feedback(findings)
             continue
         verdict = await check(files)
@@ -309,6 +322,7 @@ async def run_codegen_loop(
             outcome.stopped_reason = "sandbox_unavailable"
             return outcome
         previous = files
+        open_findings = [item for item in findings if str(item.get("kind")) != "environment"]
     if outcome.stopped_reason is None:
         outcome.stopped_reason = "rounds_exhausted"
     return outcome

@@ -110,7 +110,7 @@ def test_repair_prompt_carries_blocking_findings_and_previous_files() -> None:
         ],
     )
     assert "inline script" in repair and "browser missing" not in repair
-    assert "<html>" in repair and "COMPLETE corrected set" in repair
+    assert "<html>" in repair and "only the files you change" in repair
 
 
 # ------------------------------------------------------------------- loop
@@ -379,3 +379,59 @@ def test_cut_off_round_is_retried_with_a_shorter_request() -> None:
     assert outcome.passed is True
     assert [r["result"] for r in outcome.rounds] == ["format_error", "passed"]
     assert "cut off" in prompts[1] and "shorter" in prompts[1]
+
+
+# ------------------------------------------- repair rounds (benchmark rerun 2026-12-23)
+# "مكتبة القراءة" failed: round 1 had 6 sandbox findings, rounds 2-3 were cut off
+# because the model rewrote every file, and after the first cut-off it only saw
+# "cut off" and lost the sandbox findings. Repair rounds now keep the earlier
+# findings and may return only the files they change.
+
+NO_LANG = dict(GOOD_FILES, **{"index.html": GOOD_FILES["index.html"].replace(' lang="ar" dir="rtl"', "")})
+
+
+def test_cut_off_repair_round_keeps_the_earlier_sandbox_findings() -> None:
+    whole = _answer(GOOD_FILES)
+    prompts: list[str] = []
+    answers = [_answer(NO_LANG), whole[:200], whole]
+
+    async def generate(prompt: str, number: int) -> str:
+        prompts.append(prompt)
+        return answers[number - 1]
+
+    async def checker(files):
+        return local_sandbox(files)
+
+    outcome = _run(codegen.run_codegen_loop(
+        generate=generate, check=checker, project_name="x", objective="y" * 20,
+        specification="{}", max_rounds=3,
+    ))
+    assert [r["result"] for r in outcome.rounds] == ["failed", "format_error", "passed"]
+    third = prompts[2].split("Problems:")[1]
+    assert "cut off" in third and "lang" in third
+
+
+def test_repair_round_may_return_only_the_changed_files() -> None:
+    fixed_index = {"index.html": GOOD_FILES["index.html"]}
+    prompts: list[str] = []
+    answers = [_answer(NO_LANG), _answer(fixed_index)]
+
+    async def generate(prompt: str, number: int) -> str:
+        prompts.append(prompt)
+        return answers[number - 1]
+
+    async def checker(files):
+        return local_sandbox(files)
+
+    outcome = _run(codegen.run_codegen_loop(
+        generate=generate, check=checker, project_name="x", objective="y" * 20,
+        specification="{}", max_rounds=3,
+    ))
+    assert outcome.passed is True and outcome.files == GOOD_FILES
+    assert "only the files you change" in prompts[1]
+
+
+def test_first_round_still_requires_index_html() -> None:
+    with pytest.raises(codegen.CodegenFormatError, match="index.html is required"):
+        codegen.parse_files(_answer({"styles.css": "a{}"}))
+    assert codegen.parse_files(_answer({"styles.css": "a{}"}), require_index=False) == {"styles.css": "a{}"}
