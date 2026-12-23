@@ -11,8 +11,9 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import re
+
 import pytest
-import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 RULESET = ROOT / "web-dashboard/backend/security-rules/semgrep/aionex.yml"
@@ -26,7 +27,17 @@ BROWSER_RULES = {
 
 
 def _rules() -> dict[str, dict]:
-    return {rule["id"]: rule for rule in yaml.safe_load(RULESET.read_text(encoding="utf-8"))["rules"]}
+    """Minimal reader for the flat rule list (the root test env has no PyYAML)."""
+    rules: dict[str, dict] = {}
+    for block in re.split(r"^  - id: ", RULESET.read_text(encoding="utf-8"), flags=re.MULTILINE)[1:]:
+        rule_id = block.splitlines()[0].strip()
+        languages = re.search(r"^    languages: \[([^\]]*)\]", block, re.MULTILINE)
+        severity = re.search(r"^    severity: (\w+)", block, re.MULTILINE)
+        rules[rule_id] = {
+            "languages": [x.strip() for x in languages.group(1).split(",")] if languages else [],
+            "severity": severity.group(1) if severity else "",
+        }
+    return rules
 
 
 def test_ruleset_has_browser_javascript_rules() -> None:
