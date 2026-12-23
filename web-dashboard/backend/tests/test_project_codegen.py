@@ -339,3 +339,43 @@ def test_loop_feeds_identity_findings_back_until_the_brand_is_right() -> None:
     assert [r["result"] for r in outcome.rounds] == ["failed", "passed"]
     assert "AIONEX Connect" not in prompts[1].split("Problems:")[0]
     assert "identity" in prompts[1] and "#DC2626" in prompts[1]
+
+
+# ------------------------------------------- truncated answers (benchmark 2026-12-23)
+# 5 of 10 benchmark briefs failed all 3 rounds with "answer is not valid JSON":
+# the site did not fit the token budget and the JSON was cut off. The model must
+# be told it was cut off (and to write less), and the budget must use the window.
+
+
+def test_cut_off_answer_is_reported_as_too_long() -> None:
+    whole = _answer(GOOD_FILES)
+    with pytest.raises(codegen.CodegenFormatError, match="cut off"):
+        codegen.parse_files(whole[: len(whole) // 2])
+    with pytest.raises(codegen.CodegenFormatError, match="valid JSON"):
+        codegen.parse_files("<html>not json at all</html>")
+
+
+def test_prompt_sets_a_size_budget_and_the_budget_uses_the_window() -> None:
+    prompt = codegen.build_prompt(project_name="x", objective="y" * 20, specification="{}")
+    assert "compact" in prompt.lower() and "4 files" in prompt
+    assert codegen.CODEGEN_MAX_TOKENS == 8192
+
+
+def test_cut_off_round_is_retried_with_a_shorter_request() -> None:
+    whole = _answer(GOOD_FILES)
+    prompts: list[str] = []
+
+    async def generate(prompt: str, number: int) -> str:
+        prompts.append(prompt)
+        return whole[:300] if number == 1 else whole
+
+    async def checker(files):
+        return local_sandbox(files)
+
+    outcome = _run(codegen.run_codegen_loop(
+        generate=generate, check=checker, project_name="x", objective="y" * 20,
+        specification="{}", max_rounds=3,
+    ))
+    assert outcome.passed is True
+    assert [r["result"] for r in outcome.rounds] == ["format_error", "passed"]
+    assert "cut off" in prompts[1] and "shorter" in prompts[1]
