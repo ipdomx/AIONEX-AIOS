@@ -928,6 +928,53 @@ class BackupJobWorker:
                 )
             )
             await session.commit()
+        await self._alert_if_backups_stale(exc)
+
+    async def _alert_if_backups_stale(self, exc: BackupExecutionError) -> None:
+        """Tell the owner when backups keep failing (2026-12-24: 35 silent days).
+
+        Alerts only when the last completed backup is older than
+        BACKUP_FAILURE_ALERT_HOURS (or none exists), at most once per UTC day.
+        The failure itself is already committed; an alert problem never hides it.
+        """
+        hours = float(getattr(settings, "BACKUP_FAILURE_ALERT_HOURS", 26))
+        try:
+            async with self._session_factory() as session:
+                last_good = await session.scalar(
+                    select(func.max(BackupRecord.completed_at)).where(
+                        BackupRecord.status == "completed"
+                    )
+                )
+                now = _now()
+                if last_good is not None and _as_utc(last_good) > now - timedelta(hours=hours):
+                    return
+                since = (
+                    _as_utc(last_good).strftime("%Y-%m-%d %H:%M UTC")
+                    if last_good is not None
+                    else "never"
+                )
+                await communications.notify_audience(
+                    session,
+                    organization_id="platform",
+                    audience="platform_owner",
+                    event_key="operations.backup.failing",
+                    category="operations",
+                    title="Backups are failing / النسخ الاحتياطي بيفشل",
+                    message=(
+                        f"No platform backup has completed since {since}. "
+                        f"Latest failure ({exc.operation}): {exc.public_message}"
+                    ),
+                    severity="critical",
+                    channels=["in_app", "telegram"],
+                    source_type="backup",
+                    correlation_id="backup:failing",
+                    dedupe_prefix=f"backup-failing:{now.date().isoformat()}",
+                    payload={"last_completed_at": since, "operation": exc.operation},
+                    respect_preferences=False,
+                )
+                await session.commit()
+        except Exception:  # noqa: BLE001 - alerting must never mask the failure record
+            logger.exception("Could not send the backup failure alert")
 
     async def execute_restore_validation(self, claim: ClaimedJob) -> None:
         backup: BackupRecord | None = None
