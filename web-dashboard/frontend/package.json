@@ -62,7 +62,7 @@
     "@vercel/speed-insights": "^1.0.0",
     "@wavesurfer/react": "^1.0.14",
     "accept-language-parser": "^1.5.0",
-    "axios": "^1.21.1",
+    "axios": "^1.23.0",
     "canvas-confetti": "^1.9.0",
     "clsx": "^2.1.0",
     "cmdk": "^1.0.0",

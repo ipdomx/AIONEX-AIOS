@@ -62,17 +62,17 @@ rules:
     pattern-either:
       - pattern: eval(...)
       - pattern: new Function(...)
-      - patterns:
-          - pattern-either:
-              - pattern: setTimeout($CODE, ...)
-              - pattern: setInterval($CODE, ...)
-          - metavariable-pattern:
-              metavariable: $CODE
-              pattern-either:
-                - pattern: '"..."'
-                - pattern: '"..." + $X'
-                - pattern: '$X + "..."'
-                - pattern: '`...`'
+      # Only a string (or string concatenation) as the timer argument itself is
+      # code; a callback that merely contains strings is not (false positive
+      # found in the 2026-12-24 benchmark).
+      - pattern: setTimeout("...", ...)
+      - pattern: setTimeout("..." + $X, ...)
+      - pattern: setTimeout($X + "...", ...)
+      - pattern: setTimeout(`...`, ...)
+      - pattern: setInterval("...", ...)
+      - pattern: setInterval("..." + $X, ...)
+      - pattern: setInterval($X + "...", ...)
+      - pattern: setInterval(`...`, ...)
   - id: aionex.javascript.postmessage-wildcard
     message: postMessage with target origin "*" sends data to any embedding page; name the exact origin.
     severity: WARNING
