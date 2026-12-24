@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import signal
 import socket
+import os
 import sys
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
@@ -1179,6 +1180,11 @@ async def run_worker() -> None:
 
 
 def main() -> int:
+    # 2026-12-24: everything this worker writes (project outputs, sandbox jobs) is private to
+    # its own uid. With the default umask 022 the governed builds came out 0755/0644 and the
+    # scheduled backup refused the whole Project execution tree (database included) for weeks.
+    # Every reader runs as this uid (sandbox, security scan) or as root (backend, backup).
+    os.umask(0o077)
     setup_logging()
     if "--healthcheck" in sys.argv:
         return asyncio.run(healthcheck())
