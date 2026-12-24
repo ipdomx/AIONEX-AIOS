@@ -6,3 +6,7 @@ setTimeout(() => console.log(query), 10);
 window.parent.postMessage({ ok: true }, "https://app.example.com");
 fetch("https://api.example.com/orders");
 fetch("/api/orders");
+setTimeout(() => {
+    document.getElementById("out").textContent = "Saved " + query;
+}, 10);
+setInterval(function () { console.log(`tick ${query}`); }, 1000);
