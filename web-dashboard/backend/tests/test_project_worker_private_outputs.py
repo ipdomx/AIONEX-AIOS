@@ -31,3 +31,28 @@ def test_worker_main_sets_private_umask_before_running(monkeypatch, tmp_path):
     finally:
         os.umask(previous)
     assert seen == {"dir": 0o700, "file": 0o600}
+
+
+def test_academy_course_worker_main_sets_private_umask(monkeypatch, tmp_path):
+    # Same backup refusal for the Academy course package tree (failed 2026-11-19..29 and again 12-24).
+    import app.services.academy_course_worker as academy
+
+    seen = {}
+
+    async def fake_loop():
+        probe_dir = tmp_path / "aionex-org" / "course"
+        probe_dir.mkdir(parents=True)
+        probe_file = probe_dir / "course-v1.zip"
+        probe_file.write_bytes(b"zip")
+        seen["dir"] = stat.S_IMODE(probe_dir.stat().st_mode)
+        seen["file"] = stat.S_IMODE(probe_file.stat().st_mode)
+
+    monkeypatch.setattr(academy, "loop", fake_loop)
+    monkeypatch.setenv("ACADEMY_COURSE_WORKER_ENABLED", "true")
+    monkeypatch.setattr(academy.sys if hasattr(academy, "sys") else __import__("sys"), "argv", ["academy_course_worker"])
+    previous = os.umask(0o022)
+    try:
+        assert academy.main() == 0
+    finally:
+        os.umask(previous)
+    assert seen == {"dir": 0o700, "file": 0o600}
