@@ -199,7 +199,8 @@ def test_production_worker_mounts_single_source_and_retained_evidence() -> None:
         ROOT / "web-dashboard/docker-compose.production.yml"
     ).read_text(encoding="utf-8")
     assert 'profiles: ["ai-execution"]' in compose
-    assert "PYTHONPATH: /workspace/src:/app" in compose
+    # L-01 (2026-12-24): aios is baked into the image and wins over the mounted source.
+    assert "PYTHONPATH: /app/aios-src:/workspace/src:/app" in compose
     assert "PROJECT_EXECUTION_OUTPUT_ROOT: /var/lib/aionex/project-executions" in compose
     assert "/run/secrets/aionex/project-openai.env:ro" in compose
     assert "/run/references/phase22b/local-qwen3-8b:ro" in compose
