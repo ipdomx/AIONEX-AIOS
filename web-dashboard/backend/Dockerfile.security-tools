@@ -112,6 +112,8 @@ COPY scripts/install-security-tools.sh /usr/local/sbin/install-security-tools.sh
 RUN /usr/local/sbin/install-security-tools.sh \
     && rm -f /usr/local/sbin/install-security-tools.sh
 COPY . .
+# L-01: security-scan-worker imports aios; ship it in the image (named context aios_src = repo src/).
+COPY --from=aios_src aios /app/aios-src/aios
 # Keep temporary pip-audit resolution on the same reviewed pip, not a floating upgrade.
 RUN chmod 0755 /app/scripts/security_pip_audit.py \
     && ln -sf /app/scripts/security_pip_audit.py /opt/venv/bin/pip-audit
