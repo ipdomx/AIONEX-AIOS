@@ -40,6 +40,8 @@ class OwnerStoreMappingStatusRequest(BaseModel):
 
 # FR-23C (2026-11-09): an unconfigured store answered 500 with the raw error text.
 STORE_UNAVAILABLE = "Store verification is not available"
+# 2026-12-25: a forged App Store notification answered 500 (uncaught VerificationException).
+NOTIFICATION_REJECTED = "Invalid store notification signature"
 
 
 @router.post("/notifications/app-store", include_in_schema=False)
@@ -52,6 +54,8 @@ async def app_store_notification(
         )
     except mobile_store_billing.StoreVerificationUnavailable as exc:
         raise HTTPException(status_code=503, detail=STORE_UNAVAILABLE) from exc
+    except mobile_store_billing.StoreNotificationRejected as exc:
+        raise HTTPException(status_code=400, detail=NOTIFICATION_REJECTED) from exc
 
 
 @router.post("/notifications/google-play", include_in_schema=False)

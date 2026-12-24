@@ -144,6 +144,10 @@ async def catalogue(session: AsyncSession, store: StoreName) -> list[dict[str, A
     return result
 
 
+class StoreNotificationRejected(ValueError):
+    """A store notification whose signature did not verify (answered 400)."""
+
+
 class StoreVerificationUnavailable(RuntimeError):
     """Store verification is not configured on this deployment (an operator setting, not a client error)."""
 
@@ -604,8 +608,14 @@ async def submit_purchase_for_verification(
 async def process_app_store_notification(
     session: AsyncSession, signed_payload: str
 ) -> dict[str, Any]:
+    from appstoreserverlibrary.signed_data_verifier import VerificationException
+
     verifier = _apple_verifier()
-    notification = verifier.verify_and_decode_notification(signed_payload)
+    try:
+        notification = verifier.verify_and_decode_notification(signed_payload)
+    except VerificationException as exc:
+        # 2026-12-25: a forged/invalid signature is the caller's fault (was an uncaught 500).
+        raise StoreNotificationRejected("App Store notification signature was rejected") from exc
     event_id = (
         notification.notificationUUID
         or hashlib.sha256(signed_payload.encode()).hexdigest()
