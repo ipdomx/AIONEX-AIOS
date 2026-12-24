@@ -13,7 +13,6 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import select
 
 from app.db.models import BackupRecord
 from app.services import backup_worker as worker_module
@@ -72,7 +71,7 @@ def _capture(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_failure_alerts_owner_when_last_good_backup_is_stale(backup_case, monkeypatch):
+async def test_failure_alerts_owner_when_last_good_backup_is_stale(backup_case, monkeypatch):  # noqa: F811 (imported fixture)
     calls = _capture(monkeypatch)
     await _seed_completed(backup_case, hours_ago=30)
     await _fail_once(backup_case, monkeypatch)
@@ -88,14 +87,14 @@ async def test_failure_alerts_owner_when_last_good_backup_is_stale(backup_case, 
 
 
 @pytest.mark.asyncio
-async def test_failure_alerts_when_no_backup_ever_completed(backup_case, monkeypatch):
+async def test_failure_alerts_when_no_backup_ever_completed(backup_case, monkeypatch):  # noqa: F811 (imported fixture)
     calls = _capture(monkeypatch)
     await _fail_once(backup_case, monkeypatch)
     assert len(calls) == 1
 
 
 @pytest.mark.asyncio
-async def test_no_alert_while_a_recent_backup_exists(backup_case, monkeypatch):
+async def test_no_alert_while_a_recent_backup_exists(backup_case, monkeypatch):  # noqa: F811 (imported fixture)
     calls = _capture(monkeypatch)
     await _seed_completed(backup_case, hours_ago=2)
     await _fail_once(backup_case, monkeypatch)
@@ -103,7 +102,7 @@ async def test_no_alert_while_a_recent_backup_exists(backup_case, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_alert_problem_never_hides_the_recorded_failure(backup_case, monkeypatch):
+async def test_alert_problem_never_hides_the_recorded_failure(backup_case, monkeypatch):  # noqa: F811 (imported fixture)
     async def broken_notify(session, **kwargs):
         raise RuntimeError("telegram down")
 
