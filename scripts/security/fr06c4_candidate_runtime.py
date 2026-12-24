@@ -103,6 +103,7 @@ def loadplan(p,e):
 def build_one(tag,context,dockerfile,target,args):
  argv=['build','--network','host','--pull','-f',str(ROOT/context/dockerfile),'-t',tag]
  if target:argv+=['--target',target]
+ if context=='web-dashboard/backend':argv+=['--build-context',f'aios_src={ROOT/"src"}']  # L-01: aios baked into the image
  for k,v in args:argv+=['--build-arg',f'{k}={v}']
  argv.append(str(ROOT/context));docker(argv,3600)
 def reconstruct(a):

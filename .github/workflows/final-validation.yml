@@ -547,6 +547,7 @@ jobs:
           builder: ${{ steps.security-builder.outputs.name }}
           context: ./web-dashboard/backend
           file: ./web-dashboard/backend/Dockerfile.security-tools
+          build-contexts: aios_src=./src
           tags: aionex-aios-security-tools:local
           load: true
           push: false
