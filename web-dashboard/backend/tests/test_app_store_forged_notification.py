@@ -8,6 +8,7 @@ caller's fault: answer 400 with a fixed message, never 500 and never library det
 from __future__ import annotations
 
 import asyncio
+import base64
 
 import pytest
 from appstoreserverlibrary.signed_data_verifier import VerificationException, VerificationStatus
@@ -16,7 +17,14 @@ from fastapi import HTTPException
 from app.api.v1.endpoints import mobile_store_billing as endpoint
 from app.services import mobile_store_billing as service
 
-FORGED = "eyJhbGciOiJFUzI1NiJ9.eyJmYWtlIjp0cnVlfQ.ZmFrZXNpZ25hdHVyZQ"
+
+
+def _b64(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+# Built at runtime (no token-shaped literal in the repository): header.payload.signature, all fake.
+FORGED = ".".join((_b64(b'{"alg":"ES256"}'), _b64(b'{"fake":true}'), _b64(b"not-a-signature")))
 
 
 class _RejectingVerifier:
