@@ -689,6 +689,9 @@ def healthcheck() -> int:
 
 
 def main() -> int:
+    # 2026-12-24: course packages are private (backend and backup read them as root). With
+    # umask 022 they came out 0755/0644 and the scheduled backup refused the whole tree.
+    os.umask(0o077)
     parser = argparse.ArgumentParser()
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--healthcheck", action="store_true")
