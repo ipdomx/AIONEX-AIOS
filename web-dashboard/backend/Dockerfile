@@ -58,6 +58,8 @@ ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 COPY . .
+# L-01: aios ships inside the image (named context aios_src = repo src/); never read from the host.
+COPY --from=aios_src aios /app/aios-src/aios
 RUN rm -rf /app/tests
 
 RUN addgroup -g 1000 aionex \

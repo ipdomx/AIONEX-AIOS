@@ -21,6 +21,8 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+      additional_contexts:
+        aios_src: ../src
     ports:
       - "8000:8000"
     environment:
@@ -83,6 +85,8 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+      additional_contexts:
+        aios_src: ../src
     restart: "no"
     command: ["python", "/app/app/db/postgres_credentials.py"]
     environment:

@@ -70,6 +70,8 @@ services:
       dockerfile: Dockerfile
       # Preserve the existing toolchain; do not depend on Dockerfile stage order.
       target: project-worker
+      additional_contexts:
+        aios_src: ../src
     restart: unless-stopped
     mem_limit: 4g
     cpus: "4.0"
@@ -99,7 +101,7 @@ services:
       IDENTITY_MEDIA_LIVE_ENABLED: "${IDENTITY_MEDIA_LIVE_ENABLED:-false}"
       FIREBASE_ADMIN_CREDENTIALS_JSON: /run/firebase-admin-runtime/firebase-admin.json
       AIOS_REPO_ROOT: /workspace
-      PYTHONPATH: /workspace/src:/app
+      PYTHONPATH: /app/aios-src:/workspace/src:/app
       THREE_D_RUNPOD_SECRET_FILE: /run/secrets/aionex/RUNPOD_GPU.env
       THREE_D_STORAGE_TYPE: local
       AIOS_TELEGRAM_BOT_TOKEN_FILE: /run/operator-secrets/telegram-bot-token
@@ -156,6 +158,8 @@ services:
       dockerfile: Dockerfile
       # Preserve the existing toolchain; do not depend on Dockerfile stage order.
       target: project-worker
+      additional_contexts:
+        aios_src: ../src
     restart: "no"
     mem_limit: 1g
     cpus: "1.0"
@@ -258,7 +262,7 @@ services:
       SECURITY_SOURCE_ROOT: /var/lib/aionex/security-sources
       SECURITY_REMEDIATION_ROOT: /var/lib/aionex/security-remediations
       AIOS_REPO_ROOT: /workspace
-      PYTHONPATH: /workspace/src:/app
+      PYTHONPATH: /app/aios-src:/workspace/src:/app
       AIOS_R2_BACKUP_SECRET_SOURCE: /run/operator-secrets/r2-backup-source.env
       AIOS_BACKUP_ENCRYPTION_KEYRING_SOURCE: /run/operator-secrets/backup-encryption/keyring.json
       BACKUP_OFFSITE_ENCRYPTION_REQUIRED: "true"
@@ -308,7 +312,7 @@ services:
       AIOS_TELEGRAM_BOT_TOKEN_FILE: /run/operator-secrets/telegram-bot-token
       AIOS_USER_TELEGRAM_BOT_TOKEN_FILE: /run/operator-secrets/user-telegram-bot-token
       AIOS_REPO_ROOT: /workspace
-      PYTHONPATH: /workspace/src:/app
+      PYTHONPATH: /app/aios-src:/workspace/src:/app
     volumes:
       - ..:/workspace:ro
       - ./secrets:/run/secrets/aionex:ro
@@ -346,7 +350,7 @@ services:
       SOCIAL_PUBLISH_LEASE_SECONDS: "900"
       SOCIAL_PUBLISH_WORKER_HEALTH_FILE: /tmp/aionex-social-publish-worker.json
       AIOS_REPO_ROOT: /workspace
-      PYTHONPATH: /workspace/src:/app
+      PYTHONPATH: /app/aios-src:/workspace/src:/app
     volumes:
       - ..:/workspace:ro
     depends_on:
@@ -375,7 +379,7 @@ services:
       POSTGRES_PORT: "5432"
       REDIS_URL: redis://redis:6379/0
       AIOS_REPO_ROOT: /workspace
-      PYTHONPATH: /workspace/src:/app
+      PYTHONPATH: /app/aios-src:/workspace/src:/app
       PROJECT_AI_MODEL_REFRESH_ENABLED: "true"
       PROVIDER_CREDIT_ALERT_INTERVAL_SECONDS: "${PROVIDER_CREDIT_ALERT_INTERVAL_SECONDS:-300}"
       AIOS_TELEGRAM_BOT_TOKEN_FILE: /run/operator-secrets/telegram-bot-token
@@ -409,7 +413,7 @@ services:
       STUDIO_ASSET_ROOT: /var/lib/aionex/studio-assets
       PORTAL_ASSET_ROOT: /var/lib/aionex/portal-assets
       AIOS_REPO_ROOT: /workspace
-      PYTHONPATH: /workspace/src:/app
+      PYTHONPATH: /app/aios-src:/workspace/src:/app
     volumes:
       - ..:/workspace:ro
       - studio_asset_data:/var/lib/aionex/studio-assets:rw
@@ -434,6 +438,8 @@ services:
       context: ./backend
       dockerfile: Dockerfile
       target: media-worker
+      additional_contexts:
+        aios_src: ../src
     restart: unless-stopped
     mem_limit: 2g
     cpus: "2.0"
@@ -450,7 +456,7 @@ services:
       ACADEMY_COURSE_ENTRYPOINT_BOOTSTRAP_ONLY: "true"
       ACADEMY_COURSE_PACKAGE_ROOT: /var/lib/aionex/course-packages
       AIOS_REPO_ROOT: /workspace
-      PYTHONPATH: /workspace/src:/app
+      PYTHONPATH: /app/aios-src:/workspace/src:/app
     volumes:
       - ..:/workspace:ro
       - course_package_data:/var/lib/aionex/course-packages:rw
@@ -475,6 +481,8 @@ services:
       context: ./backend
       dockerfile: Dockerfile
       target: media-worker
+      additional_contexts:
+        aios_src: ../src
     restart: unless-stopped
     mem_limit: 4g
     cpus: "3.0"
@@ -493,7 +501,7 @@ services:
       MEDIA_FFPROBE_BINARY: /opt/ffmpeg/bin/ffprobe
       MEDIA_FFMPEG_TARGET_VERSION: "9.0"
       AIOS_REPO_ROOT: /workspace
-      PYTHONPATH: /workspace/src:/app
+      PYTHONPATH: /app/aios-src:/workspace/src:/app
     volumes:
       - ..:/workspace:ro
       - media_asset_data:/var/lib/aionex/media-assets:rw
@@ -529,7 +537,7 @@ services:
       MEDIA_STORAGE_ROOT: /var/lib/aionex/media-assets
       AUDIO_SPEECH_LIVE_ENABLED: "true"
       AIOS_REPO_ROOT: /workspace
-      PYTHONPATH: /workspace/src:/app
+      PYTHONPATH: /app/aios-src:/workspace/src:/app
     volumes:
       - ..:/workspace:ro
       - media_asset_data:/var/lib/aionex/media-assets:rw
@@ -566,7 +574,7 @@ services:
       MEDIA_STORAGE_ROOT: /var/lib/aionex/media-assets
       AUDIO_TRANSCRIPT_LIVE_ENABLED: "true"
       AIOS_REPO_ROOT: /workspace
-      PYTHONPATH: /workspace/src:/app
+      PYTHONPATH: /app/aios-src:/workspace/src:/app
     volumes:
       - ..:/workspace:ro
       - media_asset_data:/var/lib/aionex/media-assets:rw
@@ -603,7 +611,7 @@ services:
       MEDIA_STORAGE_ROOT: /var/lib/aionex/media-assets
       AUDIO_DUBBING_LIVE_ENABLED: "true"
       AIOS_REPO_ROOT: /workspace
-      PYTHONPATH: /workspace/src:/app
+      PYTHONPATH: /app/aios-src:/workspace/src:/app
     volumes:
       - ..:/workspace:ro
       - media_asset_data:/var/lib/aionex/media-assets:rw
@@ -640,7 +648,7 @@ services:
       MEDIA_STORAGE_ROOT: /var/lib/aionex/media-assets
       AUDIO_MUSIC_LIVE_ENABLED: "true"
       AIOS_REPO_ROOT: /workspace
-      PYTHONPATH: /workspace/src:/app
+      PYTHONPATH: /app/aios-src:/workspace/src:/app
     volumes:
       - ..:/workspace:ro
       - media_asset_data:/var/lib/aionex/media-assets:rw
@@ -677,7 +685,7 @@ services:
       AUDIO_SONG_ENTRYPOINT_SECRET_BOOTSTRAP_ONLY: "true"
       AUDIO_SONG_RUNPOD_SECRET_FILE: /run/secrets/aionex/runpod-open-song.env
       AIOS_REPO_ROOT: /workspace
-      PYTHONPATH: /workspace/src:/app
+      PYTHONPATH: /app/aios-src:/workspace/src:/app
     volumes:
       - ..:/workspace:ro
       - media_asset_data:/var/lib/aionex/media-assets:rw
@@ -717,7 +725,7 @@ services:
       AUDIO_SONG_ENTRYPOINT_SECRET_BOOTSTRAP_ONLY: "true"
       AUDIO_SONG_RUNPOD_SECRET_FILE: /run/secrets/aionex/runpod-open-song-secondary.env
       AIOS_REPO_ROOT: /workspace
-      PYTHONPATH: /workspace/src:/app
+      PYTHONPATH: /app/aios-src:/workspace/src:/app
     volumes:
       - ..:/workspace:ro
       - media_asset_data:/var/lib/aionex/media-assets:rw
@@ -755,7 +763,7 @@ services:
       MEDIA_STORAGE_ROOT: /var/lib/aionex/media-assets
       IDENTITY_MEDIA_LIVE_ENABLED: "true"
       AIOS_REPO_ROOT: /workspace
-      PYTHONPATH: /workspace/src:/app
+      PYTHONPATH: /app/aios-src:/workspace/src:/app
     volumes:
       - ..:/workspace:ro
       - media_asset_data:/var/lib/aionex/media-assets:rw
@@ -779,6 +787,8 @@ services:
       context: ./backend
       dockerfile: Dockerfile
       target: media-worker
+      additional_contexts:
+        aios_src: ../src
     restart: unless-stopped
     mem_limit: 4g
     cpus: "3.0"
@@ -798,7 +808,7 @@ services:
       MEDIA_FFMPEG_TARGET_VERSION: "9.0"
       VIDEO_EXECUTION_LIVE_ENABLED: "true"
       AIOS_REPO_ROOT: /workspace
-      PYTHONPATH: /workspace/src:/app
+      PYTHONPATH: /app/aios-src:/workspace/src:/app
     volumes:
       - ..:/workspace:ro
       - media_asset_data:/var/lib/aionex/media-assets:rw
@@ -833,7 +843,7 @@ services:
       MEDIA_STORAGE_TYPE: local
       DESIGN_IMAGE_LIVE_ENABLED: "true"
       AIOS_REPO_ROOT: /workspace
-      PYTHONPATH: /workspace/src:/app
+      PYTHONPATH: /app/aios-src:/workspace/src:/app
     volumes:
       - ..:/workspace:ro
       - media_asset_data:/var/lib/aionex/media-assets:rw
@@ -857,6 +867,8 @@ services:
       context: ./backend
       dockerfile: Dockerfile
       target: image-derivative-worker
+      additional_contexts:
+        aios_src: ../src
     restart: unless-stopped
     mem_limit: 2g
     cpus: "2.0"
@@ -875,7 +887,7 @@ services:
       DESIGN_IMAGE_SHARP_SCRIPT: /opt/aionex-image-tools/derivative.mjs
       DESIGN_IMAGE_SHARP_TEMP_ROOT: /tmp/aionex-image-derivatives
       AIOS_REPO_ROOT: /workspace
-      PYTHONPATH: /workspace/src:/app
+      PYTHONPATH: /app/aios-src:/workspace/src:/app
     volumes:
       - ..:/workspace:ro
       - media_asset_data:/var/lib/aionex/media-assets:rw
@@ -936,7 +948,7 @@ services:
       POSTGRES_PORT: "5432"
       REDIS_URL: redis://redis:6379/0
       AIOS_REPO_ROOT: /workspace
-      PYTHONPATH: /workspace/src:/app
+      PYTHONPATH: /app/aios-src:/workspace/src:/app
       THREE_D_RUNPOD_SECRET_FILE: /run/secrets/aionex/runpod-gpu.env
       THREE_D_CONVERSION_SPOOL: /var/lib/aionex/three-d-conversion
     volumes:
@@ -964,6 +976,8 @@ services:
       context: ./backend
       dockerfile: Dockerfile
       target: project-worker
+      additional_contexts:
+        aios_src: ../src
     restart: unless-stopped
     mem_limit: 4g
     cpus: "3.0"
@@ -978,7 +992,7 @@ services:
       POSTGRES_PORT: "5432"
       REDIS_URL: redis://redis:6379/0
       AIOS_REPO_ROOT: /workspace
-      PYTHONPATH: /workspace/src:/app
+      PYTHONPATH: /app/aios-src:/workspace/src:/app
       PROJECT_EXECUTION_SECRET_FILE: /run/secrets/aionex/project-openai.env
       PROJECT_EXECUTION_OUTPUT_ROOT: /var/lib/aionex/project-executions
       PROJECT_EXECUTION_LOCAL_REFERENCE: /run/references/phase22b/local-qwen3-8b
@@ -1060,7 +1074,7 @@ services:
       POSTGRES_PORT: "5432"
       REDIS_URL: redis://redis:6379/0
       AIOS_REPO_ROOT: /workspace
-      PYTHONPATH: /workspace/src:/app
+      PYTHONPATH: /app/aios-src:/workspace/src:/app
       AIOS_TELEGRAM_BOT_TOKEN_FILE: /run/operator-secrets/telegram-bot-token
     volumes:
       - ..:/workspace:ro
@@ -1093,7 +1107,7 @@ services:
       POSTGRES_PORT: "5432"
       REDIS_URL: redis://redis:6379/0
       AIOS_REPO_ROOT: /workspace
-      PYTHONPATH: /workspace/src:/app
+      PYTHONPATH: /app/aios-src:/workspace/src:/app
       AIOS_USER_TELEGRAM_BOT_TOKEN_FILE: /run/operator-secrets/user-telegram-bot-token
     volumes:
       - ..:/workspace:ro
@@ -1127,6 +1141,8 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile.security-tools
+      additional_contexts:
+        aios_src: ../src
     restart: unless-stopped
     mem_limit: 2g
     cpus: "1.5"
@@ -1145,7 +1161,7 @@ services:
       SECURITY_ZAP_URL: ${SECURITY_ZAP_URL:-http://security-zap:8080}
       SECURITY_ZAP_API_KEY: ${SECURITY_ZAP_API_KEY:-}
       TMPDIR: /tmp/aionex-security-home/tmp
-      PYTHONPATH: /workspace/src:/app
+      PYTHONPATH: /app/aios-src:/workspace/src:/app
     volumes:
       - ..:/workspace:ro
       - security_source_data:/var/lib/aionex/security-sources:ro
@@ -1185,7 +1201,7 @@ services:
       PORTAL_ASSET_ROOT: ""
       STUDIO_ASSET_ROOT: ""
       MOBILE_RELEASE_ROOT: ""
-      PYTHONPATH: /workspace/src:/app
+      PYTHONPATH: /app/aios-src:/workspace/src:/app
     volumes:
       - ..:/workspace:ro
       - security_source_data:/var/lib/aionex/security-sources:ro

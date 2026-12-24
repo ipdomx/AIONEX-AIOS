@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Build production backend image
-        run: docker build -t aionex-aios-backend:phase34e web-dashboard/backend
+        run: docker build --build-context aios_src=src -t aionex-aios-backend:phase34e web-dashboard/backend
       - name: Prepare artifact directory
         run: mkdir -p artifacts
       - name: Generate CycloneDX SBOM
