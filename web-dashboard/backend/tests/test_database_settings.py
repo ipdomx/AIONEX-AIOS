@@ -123,6 +123,8 @@ def test_postgres_recovery_script_has_valid_bash_syntax() -> None:
     [
         ("", ""),
         ("docker-compose.production.yml", ".env.production.example"),
+        # COMPOSE_FILE may list several files separated by ":", like docker compose.
+        ("docker-compose.production.yml:docker-compose.yml", ".env.production.example"),
     ],
 )
 def test_postgres_recovery_script_uses_one_compose_contract(
@@ -182,7 +184,7 @@ esac
     else:
         environment.pop("ENV_FILE", None)
     environment["HAS_BACKUP_WORKER"] = (
-        "true" if compose_file == "docker-compose.production.yml" else "false"
+        "true" if "docker-compose.production.yml" in compose_file else "false"
     )
 
     subprocess.run(
@@ -199,7 +201,9 @@ esac
         for line in call_log.read_text(encoding="utf-8").splitlines()
         if line.startswith("compose -f ")
     ]
-    expected_prefix = f"compose -f {compose_file or 'docker-compose.yml'} "
+    expected_prefix = "compose " + "".join(
+        f"-f {name} " for name in (compose_file or "docker-compose.yml").split(":")
+    )
     if env_file:
         expected_prefix += f"--env-file {(dashboard_root / env_file).resolve()} "
 
