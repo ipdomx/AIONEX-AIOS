@@ -49,8 +49,8 @@ def source_manifest() -> dict[str, object]:
             "backend": _match(ROOT / "web-dashboard/backend/app/core/config.py", r'APP_VERSION: str = "([^"]+)"'),
             "ownerFrontend": str(frontend.get("version", "unknown")),
             "publicPortal": portal_version,
-            "android": _match(ROOT / "mobile/android/app/build.gradle", r"AIOS_ANDROID_VERSION_NAME'\) \?: '([^']+)'"),
-            "ios": _match(ROOT / "mobile/ios/project.yml", r"MARKETING_VERSION:\s*([^\s]+)"),
+            # One Flutter code base ships both Android and iOS.
+            "nativeApp": _match(ROOT / "app/pubspec.yaml", r"(?m)^version:\s*([^\s]+)"),
         },
         "compose": {
             "webDashboardSha256": _sha256(ROOT / "web-dashboard/docker-compose.production.yml"),

@@ -44,6 +44,64 @@ class AudioDubbingPipelineError(RuntimeError):
     """The governed dubbing graph cannot be created or advanced safely."""
 
 
+# Timing fit (T-29). Speech is never truncated or time-stretched after
+# generation. A segment may only spill into the silence that follows it, up to
+# the next segment's start, and never by more than a quarter of its own window
+# or 1.5 seconds. The previous fixed 100 ms tolerance stays the floor.
+DUBBING_FIT_MIN_TOLERANCE_MS = 100
+DUBBING_FIT_MAX_EXTENSION_MS = 1_500
+DUBBING_FIT_MAX_EXTENSION_RATIO = 0.25
+# Selective replacement of a failed segment (T-29).
+DUBBING_REPLACEMENT_MAX_GENERATIONS = 3
+DUBBING_REPLACEMENT_MAX_TEXT_CHARS = 2_000
+DUBBING_REPLACEMENT_MIN_SPEED = 1.0
+DUBBING_REPLACEMENT_MAX_SPEED = 1.25
+DUBBING_SEGMENT_TIMING_ERROR = "segment_exceeds_timing_window"
+
+
+def dubbing_fit_windows(
+    segments: list[tuple[str, int, int]],
+) -> dict[str, int]:
+    """Return the longest spoken duration each segment may occupy.
+
+    ``segments`` holds ``(segment_id, start_ms, end_ms)``. The window is the
+    segment's own span plus the following silence, capped by the next segment
+    start (any speaker) and by the extension limits above.
+    """
+    ordered = sorted(segments, key=lambda item: (item[1], item[2], item[0]))
+    windows: dict[str, int] = {}
+    for index, (segment_id, start_ms, end_ms) in enumerate(ordered):
+        target = max(0, int(end_ms) - int(start_ms))
+        cap = min(
+            DUBBING_FIT_MAX_EXTENSION_MS,
+            int(round(target * DUBBING_FIT_MAX_EXTENSION_RATIO)),
+        )
+        next_start = next(
+            (item[1] for item in ordered[index + 1 :] if item[1] > start_ms),
+            None,
+        )
+        gap = cap if next_start is None else max(0, int(next_start) - int(end_ms))
+        windows[segment_id] = target + max(
+            DUBBING_FIT_MIN_TOLERANCE_MS, min(gap, cap)
+        )
+    return windows
+
+
+def _entry_fit_windows(entries: list[dict[str, Any]]) -> dict[str, int]:
+    computed = dubbing_fit_windows(
+        [
+            (str(item["segment_id"]), int(item["start_ms"]), int(item["end_ms"]))
+            for item in entries
+        ]
+    )
+    return {
+        str(item["segment_id"]): int(
+            item.get("fit_window_ms") or computed[str(item["segment_id"])]
+        )
+        for item in entries
+    }
+
+
 @dataclass(frozen=True, slots=True)
 class AudioDubbingPipeline:
     execution_id: str
@@ -293,6 +351,9 @@ async def create_dubbing_speech_pipelines_from_private(
     per_segment_cap = round(
         float(row.speech_cost_upper_bound_usd) / len(document.segments), 9
     )
+    fit_windows = dubbing_fit_windows(
+        [(item.segment_id, item.start_ms, item.end_ms) for item in document.segments]
+    )
     pipelines: list[dict[str, Any]] = []
     for ordinal, segment in enumerate(document.segments):
         binding = dict(row.voice_bindings.get(segment.speaker_key) or {})
@@ -315,7 +376,8 @@ async def create_dubbing_speech_pipelines_from_private(
                 include_sfx=False,
             )
         )
-        duration_seconds = max(2.0, (segment.end_ms - segment.start_ms) / 1_000 + 1.0)
+        fit_window_ms = fit_windows[segment.segment_id]
+        duration_seconds = max(2.0, fit_window_ms / 1_000 + 1.0)
         result = await create_stock_speech_pipeline(
             session,
             scope=MediaGraphScope(
@@ -357,6 +419,7 @@ async def create_dubbing_speech_pipelines_from_private(
                 "start_ms": segment.start_ms,
                 "end_ms": segment.end_ms,
                 "target_duration_ms": segment.end_ms - segment.start_ms,
+                "fit_window_ms": fit_window_ms,
                 "translated_text_sha256": _sha256_text(translated_text),
                 "speech_execution_id": result.speech_execution_id,
                 "speech_graph_id": result.graph_id,
@@ -394,8 +457,9 @@ async def refresh_dubbing_speech_status(
     updated: list[dict[str, Any]] = []
     failed = False
     all_completed = True
-    for item in list(row.speech_pipelines or []):
-        entry = dict(item)
+    entries = [dict(item) for item in list(row.speech_pipelines or [])]
+    fit_windows = _entry_fit_windows(entries)
+    for entry in entries:
         execution = await session.get(
             AudioSpeechExecution, entry["speech_execution_id"]
         )
@@ -408,8 +472,17 @@ async def refresh_dubbing_speech_status(
             failed = True
             all_completed = False
         elif execution.status == "completed" and graph.status == "completed":
-            entry["status"] = "completed"
             entry["provider_audio_duration_seconds"] = execution.output_duration_seconds
+            spoken_ms = int(round(float(execution.output_duration_seconds or 0) * 1_000))
+            if spoken_ms <= 0 or spoken_ms > fit_windows[str(entry["segment_id"])]:
+                # Overlong speech is a definitive, replaceable segment failure.
+                # It must not reach the final mix, which never truncates words.
+                entry["status"] = "failed"
+                entry["error_code"] = DUBBING_SEGMENT_TIMING_ERROR
+                failed = True
+                all_completed = False
+            else:
+                entry["status"] = "completed"
         else:
             entry["status"] = execution.status
             all_completed = False
@@ -444,22 +517,24 @@ async def create_dubbing_final_pipeline(
     if row.final_graph_id:
         return row.final_graph_id
     bindings: list[LocalAudioSourceBinding] = []
-    for item in list(row.speech_pipelines or []):
-        entry = dict(item)
+    entries = [dict(item) for item in list(row.speech_pipelines or [])]
+    fit_windows = _entry_fit_windows(entries)
+    for entry in entries:
         execution = await session.get(
             AudioSpeechExecution, entry["speech_execution_id"]
         )
         node = await session.get(MediaAssetNode, entry["speech_final_node_id"])
         if execution is None or node is None or node.status != "completed":
             raise AudioDubbingPipelineError("dubbing speech output is unavailable")
-        target_duration_ms = int(entry["target_duration_ms"])
+        fit_window_ms = fit_windows[str(entry["segment_id"])]
         provider_duration_ms = int(
             round(float(execution.output_duration_seconds or 0) * 1_000)
         )
-        # Stage 6 launch fits by padding only. It never truncates spoken words or
-        # time-stretches a voice. Overlong speech is failed for explicit segment
-        # replacement with a shorter translation or adjusted instruction.
-        if provider_duration_ms <= 0 or provider_duration_ms > target_duration_ms + 100:
+        # Launch fits by padding only. It never truncates spoken words or
+        # time-stretches a voice. The fit window may spill into the following
+        # silence (see dubbing_fit_windows); anything longer is failed for
+        # explicit segment replacement with a shorter line or a faster pace.
+        if provider_duration_ms <= 0 or provider_duration_ms > fit_window_ms:
             raise AudioDubbingPipelineError(
                 f"dubbing segment {entry['segment_id']} exceeds its timing window"
             )
@@ -468,7 +543,7 @@ async def create_dubbing_final_pipeline(
                 node=node,
                 offset_ms=int(entry["start_ms"]),
                 gain_db=0.0,
-                target_duration_ms=target_duration_ms,
+                target_duration_ms=fit_window_ms,
             )
         )
     plan = build_audio_plan(
@@ -559,8 +634,25 @@ async def finalize_dubbing_execution(
     )
     speech_costs: list[float] = []
     speech_actual_known = True
-    for item in list(row.speech_pipelines or []):
-        execution = await session.get(AudioSpeechExecution, item["speech_execution_id"])
+    # Replaced attempts were real provider calls too, so the total includes them.
+    current_ids = [
+        str(item["speech_execution_id"]) for item in list(row.speech_pipelines or [])
+    ]
+    replaced_ids = [
+        str(item["replaced_execution_id"])
+        for item in list(row.replacement_history or [])
+        if isinstance(item, dict) and item.get("replaced_execution_id")
+    ]
+    for speech_execution_id in [*current_ids, *replaced_ids]:
+        execution = await session.get(AudioSpeechExecution, speech_execution_id)
+        if (
+            execution is not None
+            and execution.actual_cost_usd is None
+            and speech_execution_id in replaced_ids
+            and execution.provider_submitted_at is None
+        ):
+            # A replaced attempt that never reached the provider cost nothing.
+            continue
         if execution is None or execution.actual_cost_usd is None:
             speech_actual_known = False
             break
@@ -599,6 +691,48 @@ async def finalize_dubbing_execution(
     }
 
 
+def failed_dubbing_segments(
+    row: AudioDubbingExecution,
+    translations: dict[str, str],
+) -> list[dict[str, Any]]:
+    """Describe the failed segments of one execution for its own tenant.
+
+    The governed translation line is returned only for failed segments, so the
+    requester can shorten it before a paid regeneration.
+    """
+    entries = [dict(item) for item in list(row.speech_pipelines or [])]
+    fit_windows = _entry_fit_windows(entries) if entries else {}
+    result: list[dict[str, Any]] = []
+    for entry in entries:
+        if entry.get("status") != "failed":
+            continue
+        segment_id = str(entry["segment_id"])
+        generation = int(entry.get("replacement_generation", 0))
+        result.append(
+            {
+                "segment_id": segment_id,
+                "speaker_key": entry.get("speaker_key"),
+                "voice": entry.get("voice"),
+                "error_code": entry.get("error_code"),
+                "start_ms": int(entry["start_ms"]),
+                "end_ms": int(entry["end_ms"]),
+                "target_duration_ms": int(entry["target_duration_ms"]),
+                "fit_window_ms": fit_windows[segment_id],
+                "provider_audio_duration_seconds": entry.get(
+                    "provider_audio_duration_seconds"
+                ),
+                "replacement_generation": generation,
+                "replacements_remaining": max(
+                    0, DUBBING_REPLACEMENT_MAX_GENERATIONS - generation
+                ),
+                "replacement_max_cost_usd": float(entry["max_cost_usd"]),
+                "translated_text": translations.get(segment_id, ""),
+                "last_text_source": entry.get("text_source", "translation"),
+            }
+        )
+    return result
+
+
 async def replace_failed_dubbing_segment(
     session: AsyncSession,
     *,
@@ -607,7 +741,25 @@ async def replace_failed_dubbing_segment(
     segment_id: str,
     document: TranscriptDocument,
     translations: dict[str, str],
+    replacement_text: str | None = None,
+    speed: float = 1.0,
+    approved_additional_cost_usd: float | None = None,
+    requested_by_id: str | None = None,
 ) -> dict[str, Any]:
+    """Regenerate exactly one definitively failed segment.
+
+    ``replacement_text`` is an optional shorter line written by the user; when
+    omitted the governed translation is spoken again. ``speed`` may only speed
+    the voice up slightly. Each regeneration is a new provider call, so the
+    caller must approve at least the per-segment cap as additional spend.
+    """
+    if not DUBBING_REPLACEMENT_MIN_SPEED <= float(speed) <= DUBBING_REPLACEMENT_MAX_SPEED:
+        raise AudioDubbingPipelineError("replacement speed is outside the allowed range")
+    text_override: str | None = None
+    if replacement_text is not None:
+        text_override = " ".join(str(replacement_text).split())
+        if not text_override or len(text_override) > DUBBING_REPLACEMENT_MAX_TEXT_CHARS:
+            raise AudioDubbingPipelineError("replacement text is empty or too long")
     row = await session.scalar(
         select(AudioDubbingExecution)
         .where(
@@ -644,8 +796,19 @@ async def replace_failed_dubbing_segment(
             "replacement private translation evidence is invalid"
         )
     generation = int(entries[index].get("replacement_generation", 0)) + 1
+    if generation > DUBBING_REPLACEMENT_MAX_GENERATIONS:
+        raise AudioDubbingPipelineError("segment replacement limit reached")
     per_segment_cap = float(entries[index]["max_cost_usd"])
+    if approved_additional_cost_usd is not None and (
+        float(approved_additional_cost_usd) + 1e-9 < per_segment_cap
+    ):
+        raise AudioDubbingPipelineError(
+            "replacement cost approval does not cover the segment cap"
+        )
     voice = str(entries[index]["voice"])
+    spoken_text = text_override or translations[segment_id]
+    fit_window_ms = _entry_fit_windows(entries)[segment_id]
+    window_seconds = (segment.end_ms - segment.start_ms) / 1_000
     plan = build_audio_plan(
         AudioRequest(
             title=f"Replacement dubbing segment {segment_id}",
@@ -654,7 +817,7 @@ async def replace_failed_dubbing_segment(
             use_case="localization",
             language=row.target_language,
             purpose="phase36g-dubbing-selective-recovery",
-            script=translations[segment_id],
+            script=spoken_text,
             speaker_count=1,
             voice_mode="stock",
             source_count=0,
@@ -678,13 +841,11 @@ async def replace_failed_dubbing_segment(
         model="gpt-4o-mini-tts-2025-12-15",
         voice=voice,
         instructions=(
-            f"Speak naturally in {row.target_language} and fit within "
-            f"{(segment.end_ms - segment.start_ms) / 1_000:.2f} seconds."
+            f"Speak naturally in {row.target_language}. Keep the complete line "
+            f"concise and comfortably within {window_seconds:.2f} seconds."
         ),
-        speed=1.0,
-        max_duration_seconds=max(
-            2.0, (segment.end_ms - segment.start_ms) / 1_000 + 1.0
-        ),
+        speed=round(float(speed), 4),
+        max_duration_seconds=max(2.0, fit_window_ms / 1_000 + 1.0),
         estimated_cost_usd=per_segment_cap,
         max_cost_usd=per_segment_cap,
         idempotency_key=(
@@ -707,6 +868,11 @@ async def replace_failed_dubbing_segment(
             "status": "queued",
             "error_code": None,
             "replacement_generation": generation,
+            "fit_window_ms": fit_window_ms,
+            "translated_text_sha256": _sha256_text(spoken_text),
+            "text_source": "user" if text_override else "translation",
+            "speed": round(float(speed), 4),
+            "provider_audio_duration_seconds": None,
         }
     )
     row.replacement_history = [
@@ -714,8 +880,19 @@ async def replace_failed_dubbing_segment(
         {
             "segment_id": segment_id,
             "replaced_execution_id": previous.get("speech_execution_id"),
+            "replaced_error_code": previous.get("error_code"),
             "replacement_execution_id": result.speech_execution_id,
             "generation": generation,
+            "text_source": "user" if text_override else "translation",
+            "text_sha256": _sha256_text(spoken_text),
+            "speed": round(float(speed), 4),
+            "approved_additional_cost_usd": (
+                float(approved_additional_cost_usd)
+                if approved_additional_cost_usd is not None
+                else None
+            ),
+            "requested_by_id": requested_by_id,
+            "requested_at": datetime.now(UTC).isoformat(),
         },
     ]
     row.speech_pipelines = entries
