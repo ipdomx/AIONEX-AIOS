@@ -407,7 +407,12 @@ async def sync_catalog(session: AsyncSession) -> dict[str, Any]:
             if price is not None and any(
                 getattr(price, key) != value for key, value in values.items()
             ):
-                price = await session.scalar(price_lookup.with_for_update())
+                locked_price = await session.scalar(price_lookup.with_for_update())
+                if locked_price is None:
+                    # Deleted between the read and the lock: never write to a
+                    # missing row; the next sync recreates it.
+                    raise RuntimeError("billing price disappeared during catalog sync")
+                price = locked_price
                 changed = True
                 for key, value in values.items():
                     setattr(price, key, value)
