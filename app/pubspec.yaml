@@ -1,0 +1,69 @@
+name: aionex
+description: "AIONEX AIOS: the native app for Android, iOS and the signed-in web workspace."
+publish_to: "none"
+
+# Store version and build number. The build number must increase for every
+# upload to Google Play or the App Store.
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.0
+  flutter: 3.44.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+  dio: ^5.11.1
+  dio_web_adapter: ^2.2.2
+  firebase_auth: ^7.1.0
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
+  flutter_riverpod: ^3.5.0
+  flutter_secure_storage: ^11.2.0
+  go_router: ^18.1.5
+  image_picker: ^1.2.4
+  intl: ^0.20.2
+  path_provider: ^2.1.6
+  qr_flutter: ^4.1.0
+  share_plus: ^13.3.1
+  shared_preferences: ^2.5.6
+  url_launcher: ^6.3.3
+  livekit_client: ^2.14.0
+  in_app_purchase: ^3.3.1
+  in_app_purchase_android: ^0.5.5
+  in_app_purchase_storekit: ^0.4.17
+  file_picker: ^13.4.1
+  passkeys: ^2.24.2
+  pinenacl: ^0.6.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  generate: true
+
+  assets:
+    - assets/brand/
+    - assets/security/
+    - assets/legal/
+
+  # IBM Plex Sans Arabic covers both Arabic and Latin, matching the website.
+  # Bundled (OFL licence in assets/fonts) so the app never fetches fonts.
+  fonts:
+    - family: IBMPlexSansArabic
+      fonts:
+        - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/IBMPlexSansArabic-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/IBMPlexSansArabic-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
+          weight: 700

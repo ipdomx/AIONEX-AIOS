@@ -22,12 +22,14 @@ import { StatusMessage } from "@/components/ui/status-message";
 import { useAuth } from "@/hooks/use-auth";
 import {
   cancelBillingSubscription,
+  changeBillingSubscription,
   createBillingCheckout,
   createBillingPortalSession,
   getBillingSummary,
   getPublicBillingCatalog,
   listBillingPaymentMethods,
   removeBillingPaymentMethod,
+  resumeBillingSubscription,
   setDefaultBillingPaymentMethod,
   validateBillingCoupon,
 } from "@/lib/api";
@@ -165,6 +167,15 @@ export function BillingClient() {
     user?.permissions.includes("*") ||
     user?.permissions.includes("billing:write"),
   );
+  // An existing card subscription is changed in place (Stripe proration)
+  // instead of starting a second checkout.
+  const currentSubscription = summary?.subscription ?? null;
+  const cardSubscription =
+    currentSubscription !== null &&
+    currentSubscription.provider === "stripe" &&
+    ["active", "trialing"].includes(currentSubscription.status)
+      ? currentSubscription
+      : null;
 
   function selectPlan(plan: BillingCatalogPlan, period?: BillingCatalogPeriod) {
     setSelectedPlanCode(plan.code);
@@ -205,12 +216,22 @@ export function BillingClient() {
     setError("");
     setSuccess("");
     try {
+      if (cardSubscription) {
+        await changeBillingSubscription(
+          { plan_code: selectedPlan.code, period_code: selectedPeriod.id },
+          idempotencyKey(),
+        );
+        setSuccess(t("planChangeRequested"));
+        await load();
+        return;
+      }
       const result = await createBillingCheckout(
         {
           plan_code: selectedPlan.code,
           period_code: selectedPeriod.id,
           coupon_code: coupon.trim() || null,
           billing_country: country.trim().toUpperCase() || null,
+          locale,
         },
         idempotencyKey(),
       );
@@ -245,7 +266,7 @@ export function BillingClient() {
         window.location.assign(target.toString());
         return;
       }
-      const result = await createBillingPortalSession();
+      const result = await createBillingPortalSession(locale);
       const target = new URL(result.url);
       if (target.protocol !== "https:") throw new Error(t("unsafeCheckout"));
       window.location.assign(target.toString());
@@ -268,6 +289,22 @@ export function BillingClient() {
     } catch (cancelError) {
       setError(
         cancelError instanceof Error ? cancelError.message : t("cancelError"),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resumeSubscription() {
+    setBusy(true);
+    setError("");
+    try {
+      await resumeBillingSubscription(idempotencyKey());
+      setSuccess(t("resumeSuccess"));
+      await load();
+    } catch (resumeError) {
+      setError(
+        resumeError instanceof Error ? resumeError.message : t("resumeError"),
       );
     } finally {
       setBusy(false);
@@ -311,7 +348,7 @@ export function BillingClient() {
     return (
       <section className="section-pad">
         <div className="page-shell flex min-h-[45vh] items-center justify-center">
-          <LoaderCircle className="h-8 w-8 animate-spin text-electric-200" />
+          <LoaderCircle className="h-8 w-8 animate-spin text-crimson-200" />
         </div>
       </section>
     );
@@ -352,6 +389,9 @@ export function BillingClient() {
             {t("checkoutReturnedCancelled")}
           </StatusMessage>
         )}
+        {summary.subscription?.status === "past_due" && (
+          <StatusMessage tone="error">{t("pastDueNotice")}</StatusMessage>
+        )}
         {error && <StatusMessage tone="error">{error}</StatusMessage>}
         {success && <StatusMessage tone="success">{success}</StatusMessage>}
 
@@ -382,7 +422,7 @@ export function BillingClient() {
             return (
               <Card key={String(label)}>
                 <CardContent>
-                  <MetricIcon className="h-5 w-5 text-electric-200" />
+                  <MetricIcon className="h-5 w-5 text-crimson-200" />
                   <p className="mt-5 text-xs uppercase tracking-[0.14em] text-white/35">
                     {String(label)}
                   </p>
@@ -435,6 +475,16 @@ export function BillingClient() {
                     {t("cancellationScheduled")}
                   </span>
                 )}
+                {summary.subscription?.cancel_at_period_end &&
+                  summary.subscription.provider === "stripe" && (
+                    <Button
+                      variant="secondary"
+                      disabled={busy || !canManage}
+                      onClick={() => void resumeSubscription()}
+                    >
+                      <RefreshCw className="h-4 w-4" /> {t("resumeSubscription")}
+                    </Button>
+                  )}
                 <Button
                   disabled={busy}
                   onClick={() => void openBillingPortal()}
@@ -464,7 +514,7 @@ export function BillingClient() {
                     key={plan.code}
                     className={`rounded-3xl border p-6 ${
                       selectedPlanCode === plan.code
-                        ? "border-electric-300/40 bg-electric-400/[0.08]"
+                        ? "border-crimson-300/40 bg-crimson-400/[0.08]"
                         : "border-white/[0.08] bg-white/[0.025]"
                     }`}
                   >
@@ -532,7 +582,7 @@ export function BillingClient() {
                       }}
                       className={`rounded-xl border px-4 py-2 text-sm ${
                         selectedPeriod.id === period.id
-                          ? "border-electric-300/40 bg-electric-400/10 text-electric-100"
+                          ? "border-crimson-300/40 bg-crimson-400/10 text-crimson-100"
                           : "border-white/10 text-white/55"
                       }`}
                     >
@@ -597,9 +647,11 @@ export function BillingClient() {
                 ) : (
                   <CreditCard className="h-4 w-4" />
                 )}
-                {selectedPeriod.checkout_available
-                  ? t("continueToPayment")
-                  : t("checkoutUnavailable")}
+                {!selectedPeriod.checkout_available
+                  ? t("checkoutUnavailable")
+                  : cardSubscription
+                    ? t("changePlan")
+                    : t("continueToPayment")}
               </Button>
               {!canManage && (
                 <p className="mt-3 text-xs text-amber-200">
@@ -607,7 +659,7 @@ export function BillingClient() {
                 </p>
               )}
               {checkoutResult?.summary.instructions && (
-                <div className="mt-6 rounded-2xl border border-electric-300/20 bg-electric-400/[0.06] p-5">
+                <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
                   <h3 className="font-semibold">{t("paymentInstructions")}</h3>
                   <dl className="mt-4 grid gap-3 sm:grid-cols-2">
                     {Object.entries(checkoutResult.summary.instructions).map(
@@ -728,7 +780,7 @@ export function BillingClient() {
         <Card>
           <CardContent>
             <h2 className="flex items-center gap-2 text-xl font-semibold">
-              <ReceiptText className="h-5 w-5 text-electric-200" />{" "}
+              <ReceiptText className="h-5 w-5 text-crimson-200" />{" "}
               {t("invoices")}
             </h2>
             <div className="mt-5 overflow-x-auto">

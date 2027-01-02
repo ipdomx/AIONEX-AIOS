@@ -40,6 +40,16 @@ import type {
   SocialRegistrationPreparation,
 } from "@/types";
 
+const USERNAME_RE = /^[a-z0-9_.-]{3,32}$/;
+
+function normalizeUsername(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_.-]/g, "")
+    .slice(0, 32);
+}
+
 type PhoneStage = "idle" | "sending" | "code" | "confirming" | "verified";
 
 function messageOf(cause: unknown, fallback: string): string {
@@ -210,6 +220,11 @@ export function RegisterClient() {
     const form = new FormData(event.currentTarget);
     const password = String(form.get("password") || "");
     const confirmPassword = String(form.get("confirmPassword") || "");
+    const username = normalizeUsername(String(form.get("username") || ""));
+    if (!USERNAME_RE.test(username)) {
+      setSubmitError(t("usernameRule"));
+      return;
+    }
     if (password !== confirmPassword) {
       setSubmitError(t("passwordMismatch"));
       return;
@@ -221,7 +236,7 @@ export function RegisterClient() {
     setSubmitting(true);
     try {
       await registerFree({
-        username: String(form.get("username") || "").trim(),
+        username,
         name: String(form.get("name") || "").trim(),
         email: String(form.get("email") || "").trim(),
         password,
@@ -281,7 +296,7 @@ export function RegisterClient() {
   const phoneReady = Boolean(phoneConfig?.enabled && phoneConfig.web_config);
 
   return (
-    <section className="section-pad">
+    <section className="hero-surface section-pad">
       <div className="page-shell grid items-start gap-10 lg:grid-cols-[.72fr_1.28fr] lg:gap-14">
         <aside className="lg:sticky lg:top-28">
           <span className="eyebrow">
@@ -318,7 +333,7 @@ export function RegisterClient() {
           </div>
         </aside>
 
-        <div className="glass-panel rounded-3xl p-6 sm:p-9">
+        <div className="glass-panel accent-top rounded-3xl p-6 sm:p-9">
           <OAuthButtons
             mode="register"
             onRegistrationPrepared={useSocialRegistration}
@@ -333,7 +348,7 @@ export function RegisterClient() {
               </span>
               <button
                 type="button"
-                className="ms-auto font-semibold text-electric-100 hover:underline"
+                className="ms-auto font-semibold text-crimson-100 hover:underline"
                 onClick={clearSocialRegistration}
               >
                 {t("socialClear")}
@@ -374,8 +389,16 @@ export function RegisterClient() {
                   className="field-control"
                   minLength={3}
                   maxLength={32}
-                  pattern="[A-Za-z0-9_.-]+"
+                  pattern="[a-z0-9_.\-]+"
                   autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  dir="ltr"
+                  onInput={(event) => {
+                    const input = event.currentTarget;
+                    const cleaned = normalizeUsername(input.value);
+                    if (cleaned !== input.value) input.value = cleaned;
+                  }}
                   required
                 />
                 <p className="mt-2 text-xs text-white/30">
@@ -474,7 +497,7 @@ export function RegisterClient() {
             <div className="mt-7 rounded-2xl border border-white/[0.08] bg-black/15 p-5 sm:p-6">
               <div className="flex items-start gap-3">
                 <Phone
-                  className="mt-0.5 h-5 w-5 shrink-0 text-electric-200"
+                  className="mt-0.5 h-5 w-5 shrink-0 text-crimson-200"
                   aria-hidden="true"
                 />
                 <div>
@@ -569,20 +592,20 @@ export function RegisterClient() {
                 type="checkbox"
                 name="consent"
                 required
-                className="mt-1 h-4 w-4 accent-cyan-400"
+                className="mt-1 h-4 w-4 accent-crimson-500"
               />
               <span>
                 {t("consentLead")}{" "}
                 <Link
                   href={`/${locale}/legal/terms`}
-                  className="text-electric-200 hover:underline"
+                  className="text-crimson-200 hover:underline"
                 >
                   {t("terms")}
                 </Link>{" "}
                 {t("and")}{" "}
                 <Link
                   href={`/${locale}/legal/privacy`}
-                  className="text-electric-200 hover:underline"
+                  className="text-crimson-200 hover:underline"
                 >
                   {t("privacy")}
                 </Link>
@@ -617,7 +640,7 @@ export function RegisterClient() {
             {t("hasAccount")}{" "}
             <Link
               href={`/${locale}/login`}
-              className="font-semibold text-electric-200 hover:text-electric-100"
+              className="font-semibold text-crimson-200 hover:text-crimson-100"
             >
               {t("signIn")}
             </Link>

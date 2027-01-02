@@ -39,7 +39,7 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: pyproject.toml
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: "24"
       - name: Install core test dependencies
@@ -178,7 +178,7 @@ jobs:
         working-directory: web-dashboard/frontend
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: "24"
           cache: npm
@@ -255,13 +255,15 @@ jobs:
         env:
           COMPOSE_PARALLEL_LIMIT: "1"
         run: |
-          mkdir -p diagnostics
+          mkdir -p diagnostics/docker
+          set -o pipefail
           AIOS_ENV_FILE="$GITHUB_WORKSPACE/web-dashboard/.env.production" \
           docker compose \
             --profile media-execution \
             --env-file .env.production \
             -f docker-compose.production.yml \
-            build media-worker
+            build --progress plain media-worker \
+            2>&1 | tee diagnostics/docker/media-worker-build.log
           docker run --rm --network none \
             -e ENVIRONMENT=test \
             -e DEBUG=false \
@@ -545,6 +547,7 @@ jobs:
           builder: ${{ steps.security-builder.outputs.name }}
           context: ./web-dashboard/backend
           file: ./web-dashboard/backend/Dockerfile.security-tools
+          build-contexts: aios_src=./src
           tags: aionex-aios-security-tools:local
           load: true
           push: false
@@ -816,7 +819,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip pip-audit
           pip-audit -r requirements.txt
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: "24"
           cache: npm

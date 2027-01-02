@@ -1,0 +1,73 @@
+# FR-23 reviewed Trivy exceptions. Each entry is a documented, path-scoped
+# decision recorded in docs/project/receipts/FR23-final-security-review-20261107.md.
+# A vulnerability entry always carries an expiry so the gate re-opens it.
+# Never add an entry just to make the gate pass: upgrade instead.
+
+misconfigurations:
+  # Proven false positive: the image starts as root only so the entrypoint can
+  # install root-owned secret files, then always drops to the unprivileged
+  # "aionex" user (scripts/docker-entrypoint.sh: exec su-exec aionex). The
+  # Kubernetes project-worker additionally runs with runAsNonRoot/runAsUser 1000.
+  - id: DS-0002
+    paths:
+      - "web-dashboard/backend/Dockerfile"
+    statement: "FR23-T1 privilege drop in entrypoint (su-exec aionex); not a root workload"
+  # Accepted risk, tracked in the pre-launch register: offline build-only image
+  # (Android APK/AAB builder) and the RunPod GPU worker images, which run as
+  # root inside RunPod's isolated serverless sandbox. Hunyuan3D is quarantined
+  # (FR-16D). Moving TripoSR/Hunyuan3D to a non-root user is a pre-launch item.
+  - id: DS-0002
+    paths:
+      - "deploy/mobile/android-builder/Dockerfile"
+      - "infra/runpod/triposr/Dockerfile"
+      - "infra/runpod/hunyuan3d/Dockerfile"
+    statement: "FR23-T2 accepted until the RunPod non-root migration; see pre-launch register"
+    expired_at: 2027-01-31
+
+vulnerabilities:
+  # Accepted risk with expiry: Docker-engine issues in Trivy's module graph that
+  # have no upstream fix. Extended to 2027-03-31 with monthly review, approved by
+  # the owner on 2026-12-06: the shipped trivy binary does not link docker/docker
+  # at all (go version -m), and build_trivy.py fails the build if it ever does.
+  # Review monthly; drop as soon as upstream ships a fix. The Trivy CLI runs in the isolated, non-root Security
+  # Lab worker without a Docker daemon, so the engine code is never exercised.
+  # (The compress / go-jose / x/net DoS entries were removed on 2026-11-07: all
+  # five tools were rebuilt on patched modules with re-pinned binary hashes, T-11.)
+  - id: CVE-2026-41567
+    paths:
+      - "web-dashboard/backend/security-build/trivy/go.mod"
+    statement: "FR23-T4 docker/docker engine issue, no upstream fix; Trivy runs without a Docker daemon"
+    expired_at: 2027-03-31
+  - id: CVE-2026-42306
+    paths:
+      - "web-dashboard/backend/security-build/trivy/go.mod"
+    statement: "FR23-T4 moby engine issue, no upstream fix; Trivy runs without a Docker daemon"
+    expired_at: 2027-03-31
+  # Added 2026-12-22 with the owner's approval, same reasoning and review cadence:
+  # Docker Engine certificate issue, no upstream fix, module not linked.
+  - id: CVE-2026-92543
+    paths:
+      - "web-dashboard/backend/security-build/trivy/go.mod"
+    statement: "FR23-T4 docker/docker engine issue, no upstream fix; not linked into the shipped trivy binary"
+    expired_at: 2027-03-31
+  # Accepted risk with expiry, approved by the owner on 2026-12-22: the advisory
+  # is in the `transformers serve` model server, which the TripoSR RunPod worker
+  # never runs (it only loads the pinned ViT checkpoint). The fixed 5.25.0 needs
+  # huggingface-hub 2.x, so the upgrade waits for a GPU image rebuild with a live
+  # job. Review monthly.
+  - id: CVE-2026-145808
+    paths:
+      - "infra/runpod/triposr/requirements.txt"
+    statement: "FR23-T6 transformers serve issue; TripoSR worker never runs transformers serve"
+    expired_at: 2027-03-31
+  # Accepted risk with expiry, approved by the owner on 2026-12-04: the `ar`
+  # archive reader used by Syft (and Grype through Syft) panics on a negative
+  # member size. Availability only (a crafted .deb can crash one scan); no
+  # upstream fix exists, and upstream Syft main still pins the same module.
+  # Both tools run inside the isolated, non-root Security Lab worker.
+  - id: GHSA-8r27-mm5g-38ww
+    paths:
+      - "web-dashboard/backend/security-build/syft/go.mod"
+      - "web-dashboard/backend/security-build/grype/go.mod"
+    statement: "FR23-T5 blakesmith/ar DoS, no upstream fix; scanner runs isolated in the Security Lab"
+    expired_at: 2027-01-31

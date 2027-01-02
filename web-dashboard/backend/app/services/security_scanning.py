@@ -21,7 +21,12 @@ from app.db.models import (
     SecurityTarget,
     uuid_str,
 )
-from app.services import adaptive_intelligence, security_fabric, security_tools
+from app.services import (
+    adaptive_intelligence,
+    security_entitlement,
+    security_fabric,
+    security_tools,
+)
 from app.services.security_api_analyzer import analyze_openapi
 from app.services.security_web_scanner import scan_web_origin
 from app.services.security_zap import run_zap
@@ -55,8 +60,75 @@ def _profile_mode(profile: str, target: SecurityTarget, policy: dict[str, Any]) 
     return "passive"
 
 
+SEVERITY_LEVELS = ("critical", "high", "medium", "low", "info")
+RESOLVED_AT_EXECUTION = "resolved_at_execution"
+
+
+def _severity_bucket(value: Any) -> str:
+    """Bucket a severity exactly like the scan report endpoint does."""
+    severity = str(value or "info").lower()
+    return severity if severity in SEVERITY_LEVELS else "info"
+
+
+def unique_severity_counts(findings: list[dict[str, Any]]) -> dict[str, int]:
+    """Count severities over findings that are already deduplicated."""
+    counts = Counter(_severity_bucket(item.get("severity")) for item in findings)
+    return {key: counts.get(key, 0) for key in SEVERITY_LEVELS}
+
+
+def finding_fingerprint(raw: dict[str, Any]) -> str:
+    """The dedup key persisted as SecurityFinding.fingerprint."""
+    return str(
+        raw.get("fingerprint")
+        or hashlib.sha256(repr(sorted(raw.items())).encode()).hexdigest()
+    )
+
+
+def deduplicate_findings(findings: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """First occurrence per fingerprint, in order; mirrors the findings table."""
+    unique: dict[str, dict[str, Any]] = {}
+    for raw in findings:
+        unique.setdefault(finding_fingerprint(raw), raw)
+    return unique
+
+
+def resolve_tool_availability(
+    tool_plan: list[dict[str, Any]], runtime_catalog: list[dict[str, Any]] | None
+) -> list[dict[str, Any]]:
+    """Apply the scan worker's reported availability to a tool plan.
+
+    Optional engines are installed in the scan-worker container, not in the API
+    process, so availability comes only from the worker's durable runtime
+    record. Without such a record the plan says it is resolved at execution.
+    """
+    runtime = {str(item.get("id")): item for item in runtime_catalog or []}
+    resolved: list[dict[str, Any]] = []
+    for row in tool_plan:
+        item = dict(row)
+        if item.get("builtin"):
+            item["available"] = True
+            item["availability"] = "builtin"
+            resolved.append(item)
+            continue
+        reported = runtime.get(str(item.get("id")))
+        if reported is None or reported.get("runtime_status") == "not_reported":
+            item["available"] = None
+            item["availability"] = RESOLVED_AT_EXECUTION
+            item["runtime_checked_at"] = None
+        else:
+            item["available"] = bool(reported.get("available"))
+            item["availability"] = "available" if item["available"] else "unavailable"
+            item["runtime_checked_at"] = reported.get("runtime_checked_at")
+        resolved.append(item)
+    return resolved
+
+
 def build_tool_plan(
-    profile: str, *, source_available: bool, execution_mode: str
+    profile: str,
+    *,
+    source_available: bool,
+    execution_mode: str,
+    runtime_catalog: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     rank = security_fabric.PROFILE_RANK[profile]
     selected: list[str] = ["aionex-tls", "aionex-headers"]
@@ -83,8 +155,9 @@ def build_tool_plan(
         selected.extend(["schemathesis", "nmap", "nikto"])
     if execution_mode == "intrusive_clone" and rank >= 2:
         selected.extend(["zap-active", "restler", "sqlmap", "xsstrike", "commix"])
-    catalog = {item["id"]: item for item in security_tools.catalog_snapshot()}
-    return [catalog[item] for item in dict.fromkeys(selected) if item in catalog]
+    catalog = {item["id"]: item for item in security_tools.catalog_definitions()}
+    plan = [catalog[item] for item in dict.fromkeys(selected) if item in catalog]
+    return resolve_tool_availability(plan, runtime_catalog)
 
 
 async def request_scan(
@@ -98,9 +171,15 @@ async def request_scan(
     policy = await security_fabric.get_policy(session)
     if not policy["enabled"]:
         raise PermissionError("Security Lab is disabled by the Super Owner")
-    level = await security_fabric.access_level(session, actor)
+    access = await security_entitlement.resolve_access(session, actor, policy=policy)
+    level = access.level
+    if level is None:
+        raise access.plan_required()
     if not security_fabric.profile_allowed(level, profile):
-        raise PermissionError("Security Lab profile is not granted to this account")
+        raise security_entitlement.SecurityLabError(
+            security_entitlement.PROFILE_NOT_ALLOWED,
+            "Security Lab profile is not granted to this account",
+        )
     target = await session.scalar(
         select(SecurityTarget).where(
             SecurityTarget.id == target_id,
@@ -108,7 +187,9 @@ async def request_scan(
             SecurityTarget.status == "active",
         )
     )
-    if target is None:
+    if target is None or not security_entitlement.subscriber_owns_target(
+        access, actor, target
+    ):
         raise LookupError("Security target not found")
     if target.authorization_status != "verified":
         raise PermissionError("Security target must be verified before scanning")
@@ -116,6 +197,20 @@ async def request_scan(
     # becoming an SSRF route after DNS changes.
     security_fabric.assert_target_dns_stable(target)
     execution_mode = _profile_mode(profile, target, policy)
+    await security_entitlement.enforce_scan_limits(session, access, actor)
+    max_age = int(policy["subscription_access"]["reverify_after_days"])
+    if security_fabric.verification_is_stale(target, max_age_days=max_age):
+        # Ownership proofs expire: re-check the file or DNS TXT record before a
+        # stale authorization can admit another scan.
+        try:
+            await security_fabric.reverify_external_target(session, target)
+        except ValueError as exc:
+            raise security_entitlement.SecurityLabError(
+                security_entitlement.REVERIFY_FAILED,
+                f"Ownership re-verification failed: {exc}",
+                status_code=409,
+                extra={"target_id": target.id},
+            ) from exc
     active = int(
         await session.scalar(
             select(func.count(SecurityScan.id)).where(
@@ -168,9 +263,17 @@ async def request_scan(
         status="queued",
         execution_mode=execution_mode,
         tool_plan=build_tool_plan(
-            profile, source_available=source_available, execution_mode=execution_mode
+            profile,
+            source_available=source_available,
+            execution_mode=execution_mode,
+            runtime_catalog=await security_tools.runtime_catalog_snapshot(session),
         ),
-        summary={"access_level": level, "requested_at": now().isoformat()},
+        summary={
+            "access_level": level,
+            "access_source": access.source,
+            "plan_code": access.plan_code,
+            "requested_at": now().isoformat(),
+        },
         attempts=0,
         max_attempts=2,
     )
@@ -415,15 +518,10 @@ async def execute_scan(session: AsyncSession, scan: SecurityScan) -> SecuritySca
         else None
     )
     await runtime.checkpoint()
-    seen: set[str] = set()
-    for raw in all_findings:
-        fingerprint = str(
-            raw.get("fingerprint")
-            or hashlib.sha256(repr(sorted(raw.items())).encode()).hexdigest()
-        )
-        if fingerprint in seen:
-            continue
-        seen.add(fingerprint)
+    deduplicated = deduplicate_findings(all_findings)
+    seen = set(deduplicated)
+    unique_findings = list(deduplicated.values())
+    for fingerprint, raw in deduplicated.items():
         session.add(
             SecurityFinding(
                 id=uuid_str(),
@@ -446,20 +544,24 @@ async def execute_scan(session: AsyncSession, scan: SecurityScan) -> SecuritySca
                 ),
             )
         )
-    counts = Counter(
-        str(item.get("severity") or "info").lower() for item in all_findings
+    # Availability is read from the scan worker's own runtime record, never
+    # from a binary probe in the API process that admitted the scan.
+    scan.tool_plan = resolve_tool_availability(
+        list(scan.tool_plan or []),
+        await security_tools.runtime_catalog_snapshot(session),
     )
     scan.summary = {
         **dict(scan.summary or {}),
         "finding_count": len(seen),
-        "severity": {
-            key: counts.get(key, 0)
-            for key in ("critical", "high", "medium", "low", "info")
-        },
+        "severity": unique_severity_counts(unique_findings),
         "engines": results,
         "deep_validation": deep_plan,
         "optional_tools": [
-            {"id": item["id"], "available": item["available"]}
+            {
+                "id": item["id"],
+                "available": item["available"],
+                "availability": item["availability"],
+            }
             for item in scan.tool_plan
             if not item.get("builtin")
         ],

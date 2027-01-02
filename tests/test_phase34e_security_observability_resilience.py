@@ -1,5 +1,6 @@
 import re
 from pathlib import Path
+from _pins import assert_pin_at_least
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "web-dashboard/backend"
@@ -74,7 +75,7 @@ def test_phase34e_cleanup_spend_and_owner_controls_are_complete():
 
 
 def test_phase34e_supply_chain_gate_pins_actions_and_emits_sbom():
-    approved_sbom_pins = {"3ad7283483fc7af8ff2b4ea19663c2d5ca935e26"}
+    approved_sbom_pins = {"dfcb83b97731532d72be422cbc51ee64adb6fd56"}  # anchore/sbom-action v0.24.4
     approved_trivy_pins = {"ed142fd0673e97e23eac54620cfb913e5ce36c25"}
     for workflow in (WORKFLOW, TRIPOSR_WORKFLOW):
         assert "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" in workflow
@@ -88,8 +89,8 @@ def test_phase34e_supply_chain_gate_pins_actions_and_emits_sbom():
         assert 'exit-code: "1"' in workflow
     assert "timeout: 15m" in TRIPOSR_WORKFLOW
     requirements = (BACKEND / "requirements-runtime.txt").read_text()
-    assert "python-multipart==0.0.32" in requirements
-    assert "firebase-admin==6.8.0" in requirements
+    assert_pin_at_least(requirements, "python-multipart", "0.0.32")
+    assert_pin_at_least(requirements, "firebase-admin", "6.8.0")
 
 
 def test_phase34e_disaster_recovery_and_rollback_are_documented():

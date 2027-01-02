@@ -1,5 +1,14 @@
 import type {
   AccountSession,
+  AdAccountLink,
+  AdsAccess,
+  AdsAvailableAccount,
+  AdsCampaign,
+  AdsCampaignInput,
+  AdsConnection,
+  AdsDashboard,
+  AdsRecommendationRun,
+  AdsUsage,
   AccountSettings,
   BillingCatalog,
   BillingCheckout,
@@ -37,9 +46,12 @@ import type {
   SecurityLabAccess,
   SecurityRemediationRecord,
   SecurityScanRecord,
+  SecurityScanReport,
   SecurityTargetRecord,
   SecurityTool,
   SecurityProfile,
+  SecurityVerificationInstructions,
+  SecurityVerificationMethod,
   Project,
   ProjectExecution,
   ThreeDAccess,
@@ -47,9 +59,31 @@ import type {
   ThreeDGenerationJob,
   RegistrationTelemetry,
   SocialRegistrationPreparation,
+  SocialAccount,
+  SocialAsset,
+  SocialConnectResult,
+  SocialConnection,
+  SocialDisconnectResult,
+  SocialProvider,
+  SocialAiAssistResult,
+  SocialInboxConversation,
+  SocialInboxReadiness,
+  SocialInboxAccountReadiness,
+  SocialInboxSuggestion,
+  SocialInboxThread,
+  MetaDataDeletionStatus,
+  SocialMediaItem,
+  SocialPost,
+  SocialPostInput,
+  SocialValidationReport,
   User,
   Workspace,
 } from "@/types";
+import {
+  createRefreshGate,
+  parseRetryAfterMs,
+  RefreshFailure,
+} from "@/lib/auth-refresh-gate";
 
 const API_ROOT = (process.env.NEXT_PUBLIC_API_URL || "/api/v1").replace(
   /\/$/,
@@ -144,6 +178,8 @@ function storeSession(session: LoginResponse): LoginResponse {
   removeStorage(LEGACY_STORAGE_KEYS.access);
   removeStorage(LEGACY_STORAGE_KEYS.refresh);
   writeStorage(STORAGE_KEYS.user, JSON.stringify(session.user));
+  // A fresh session (login or successful refresh) lifts any refresh backoff.
+  refreshGate.reset();
   return session;
 }
 
@@ -176,8 +212,6 @@ interface ApiRequestOptions extends RequestInit {
   retry?: boolean;
 }
 
-let refreshInFlight: Promise<LoginResponse> | null = null;
-
 async function responsePayload(response: Response): Promise<unknown> {
   if (response.status === 204) return null;
   const text = await response.text();
@@ -187,6 +221,23 @@ async function responsePayload(response: Response): Promise<unknown> {
   } catch {
     return text;
   }
+}
+
+// FastAPI request-validation errors arrive as a list; name the field instead of
+// showing a bare "Request failed with status 422" (production, 2026-11-19).
+function validationMessage(items: unknown[]): string | null {
+  const parts = items
+    .map((item) => {
+      if (!item || typeof item !== "object") return null;
+      const entry = item as { loc?: unknown; msg?: unknown };
+      const loc = Array.isArray(entry.loc)
+        ? entry.loc.filter((part) => part !== "body").join(".")
+        : "";
+      const msg = typeof entry.msg === "string" ? entry.msg : "";
+      return loc && msg ? `${loc}: ${msg}` : msg || null;
+    })
+    .filter((part): part is string => Boolean(part));
+  return parts.length ? parts.slice(0, 3).join(" | ") : null;
 }
 
 function apiError(response: Response, payload: unknown): ApiError {
@@ -201,6 +252,7 @@ function apiError(response: Response, payload: unknown): ApiError {
       : null;
   const codeValue = detailObject?.code ?? object?.code;
   const messageValue =
+    (Array.isArray(detail) ? validationMessage(detail) : null) ??
     detailObject?.message ??
     (typeof detail === "string" ? detail : null) ??
     object?.message ??
@@ -213,10 +265,10 @@ function apiError(response: Response, payload: unknown): ApiError {
   );
 }
 
-async function refreshSession(): Promise<LoginResponse> {
-  if (refreshInFlight) return refreshInFlight;
-  refreshInFlight = (async () => {
-    const response = await fetch(`${API_ROOT}/auth/refresh`, {
+async function performRefresh(): Promise<LoginResponse> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_ROOT}/auth/refresh`, {
       method: "POST",
       credentials: "include",
       headers: {
@@ -225,17 +277,35 @@ async function refreshSession(): Promise<LoginResponse> {
       },
       body: JSON.stringify({}),
     });
-    const payload = await responsePayload(response);
-    if (!response.ok) {
-      clearSession();
-      throw apiError(response, payload);
-    }
-    return storeSession(payload as LoginResponse);
-  })().finally(() => {
-    refreshInFlight = null;
-  });
+  } catch {
+    // Network failure or a CORS-blocked response (for example an nginx 429
+    // without CORS headers). Never surface it as an unhandled rejection.
+    throw new RefreshFailure(null);
+  }
+  let payload: unknown = null;
+  try {
+    payload = await responsePayload(response);
+  } catch {
+    payload = null;
+  }
+  if (!response.ok || !payload || typeof payload !== "object") {
+    throw new RefreshFailure(
+      response.ok ? null : response.status,
+      parseRetryAfterMs(response.headers.get("Retry-After")),
+    );
+  }
+  return storeSession(payload as LoginResponse);
+}
 
-  return refreshInFlight;
+// One shared refresh for the whole page: anonymous visitors never refresh,
+// concurrent 401s share one request and failures back off instead of looping.
+const refreshGate = createRefreshGate<LoginResponse>({
+  hasSessionHint: hasStoredSession,
+  clearSession,
+});
+
+function refreshSession(): Promise<LoginResponse | null> {
+  return refreshGate.run(performRefresh);
 }
 
 export async function request<T>(
@@ -251,8 +321,11 @@ export async function request<T>(
     headers,
   });
   if (response.status === 401 && auth && retry) {
-    await refreshSession();
-    return request<T>(path, { ...init, auth, retry: false });
+    // Never refresh recursively: the replay runs with retry disabled, and a
+    // failed or skipped refresh surfaces the original 401 below.
+    if (await refreshSession()) {
+      return request<T>(path, { ...init, auth, retry: false });
+    }
   }
 
   const payload = await responsePayload(response);
@@ -269,8 +342,7 @@ export async function downloadAuthenticated(
     credentials: "include",
     headers,
   });
-  if (response.status === 401 && retry) {
-    await refreshSession();
+  if (response.status === 401 && retry && (await refreshSession())) {
     return downloadAuthenticated(path, false);
   }
   if (!response.ok) {
@@ -293,8 +365,7 @@ export async function downloadAuthenticatedBlob(
     credentials: "include",
     headers: { Accept: "*/*" },
   });
-  if (response.status === 401 && retry) {
-    await refreshSession();
+  if (response.status === 401 && retry && (await refreshSession())) {
     return downloadAuthenticatedBlob(path, false);
   }
   if (!response.ok) {
@@ -441,14 +512,15 @@ export function getFirebaseSocialConfiguration(): Promise<FirebaseSocialConfigur
 
 export async function createFirebaseSocialSession(
   idToken: string,
-): Promise<LoginResponse> {
-  const session = await jsonRequest<LoginResponse>(
+): Promise<LoginAttempt> {
+  const result = await jsonRequest<LoginAttempt>(
     "/auth/firebase/social/session",
     "POST",
     { id_token: idToken },
     { auth: false, retry: false },
   );
-  return storeSession(session);
+  // Accounts with MFA get a challenge first, exactly like password sign-in.
+  return "mfa_required" in result ? result : storeSession(result);
 }
 
 export function prepareFirebaseSocialRegistration(
@@ -577,6 +649,7 @@ export function createBillingCheckout(
     period_code: string;
     coupon_code?: string | null;
     billing_country?: string | null;
+    locale?: string | null;
   },
   idempotencyKey: string,
 ): Promise<BillingCheckout> {
@@ -595,8 +668,35 @@ export function cancelBillingSubscription(
   );
 }
 
-export function createBillingPortalSession(): Promise<{ url: string }> {
-  return jsonRequest<{ url: string }>("/billing/portal-session", "POST", {});
+export function createBillingPortalSession(
+  locale?: string,
+): Promise<{ url: string }> {
+  return jsonRequest<{ url: string }>("/billing/portal-session", "POST", {
+    locale: locale || null,
+  });
+}
+
+export function changeBillingSubscription(
+  payload: { plan_code: string; period_code: string },
+  idempotencyKey: string,
+): Promise<BillingSubscriptionSummary> {
+  return jsonRequest<BillingSubscriptionSummary>(
+    "/billing/subscription/change",
+    "POST",
+    payload,
+    { headers: { "Idempotency-Key": idempotencyKey } },
+  );
+}
+
+export function resumeBillingSubscription(
+  idempotencyKey: string,
+): Promise<BillingSubscriptionSummary> {
+  return jsonRequest<BillingSubscriptionSummary>(
+    "/billing/subscription/resume",
+    "POST",
+    {},
+    { headers: { "Idempotency-Key": idempotencyKey } },
+  );
 }
 
 export function setDefaultBillingPaymentMethod(
@@ -947,7 +1047,7 @@ export function registerExternalSecurityTarget(
   origin: string,
 ): Promise<
   SecurityTargetRecord & {
-    verification: { method: string; path: string; challenge: string };
+    verification: SecurityVerificationInstructions;
   }
 > {
   return jsonRequest(
@@ -960,11 +1060,29 @@ export function registerExternalSecurityTarget(
 export function verifyExternalSecurityTarget(
   targetId: string,
   challenge: string,
+  method: SecurityVerificationMethod = "http_file",
 ): Promise<SecurityTargetRecord> {
   return jsonRequest<SecurityTargetRecord>(
     `/security-lab/targets/${encodeURIComponent(targetId)}/verify`,
     "POST",
-    { challenge },
+    { challenge, method },
+  );
+}
+
+export function removeSecurityTarget(
+  targetId: string,
+): Promise<SecurityTargetRecord> {
+  return jsonRequest<SecurityTargetRecord>(
+    `/security-lab/targets/${encodeURIComponent(targetId)}`,
+    "DELETE",
+  );
+}
+
+export function getSecurityScanReport(
+  scanId: string,
+): Promise<SecurityScanReport> {
+  return request<SecurityScanReport>(
+    `/security-lab/scans/${encodeURIComponent(scanId)}/report`,
   );
 }
 
@@ -1103,5 +1221,329 @@ export function prepareAndSimulatePaidCampaign(
     "/growth-social/paid-campaigns/prepare-and-simulate",
     "POST",
     input,
+  );
+}
+
+// --- Social connectors (P3). Tokens never reach the browser; only account
+// metadata, scopes and health come back from these routes.
+
+export function listSocialProviders(): Promise<{ items: SocialProvider[] }> {
+  return request<{ items: SocialProvider[] }>("/social/providers");
+}
+
+export function startSocialConnect(
+  provider: string,
+  locale: string,
+): Promise<{ authorize_url: string; expires_in: number }> {
+  return jsonRequest(
+    `/social/connect/${encodeURIComponent(provider)}/start`,
+    "POST",
+    { locale },
+  );
+}
+
+export function listSocialConnections(): Promise<{ items: SocialConnection[] }> {
+  return request<{ items: SocialConnection[] }>("/social/connections");
+}
+
+export function listSocialConnectionAssets(
+  connectionId: string,
+): Promise<{ connection: SocialConnection; items: SocialAsset[] }> {
+  return request(`/social/connections/${encodeURIComponent(connectionId)}/assets`);
+}
+
+export function connectSocialAssets(
+  connectionId: string,
+  assetIds: string[],
+): Promise<SocialConnectResult> {
+  return jsonRequest<SocialConnectResult>(
+    `/social/connections/${encodeURIComponent(connectionId)}/assets`,
+    "POST",
+    { asset_ids: assetIds },
+  );
+}
+
+export function disconnectSocialConnection(
+  connectionId: string,
+): Promise<{ connection: SocialConnection; provider_revoked: boolean }> {
+  return jsonRequest(
+    `/social/connections/${encodeURIComponent(connectionId)}`,
+    "DELETE",
+  );
+}
+
+export function listSocialAccounts(): Promise<{ items: SocialAccount[] }> {
+  return request<{ items: SocialAccount[] }>("/social/accounts");
+}
+
+export function checkSocialAccountHealth(accountId: string): Promise<SocialAccount> {
+  return jsonRequest<SocialAccount>(
+    `/social/accounts/${encodeURIComponent(accountId)}/health`,
+    "POST",
+  );
+}
+
+export function disconnectSocialAccount(accountId: string): Promise<SocialDisconnectResult> {
+  return jsonRequest<SocialDisconnectResult>(
+    `/social/accounts/${encodeURIComponent(accountId)}`,
+    "DELETE",
+  );
+}
+
+// --- Social publishing (P3 3.3-3.5). The worker publishes; these routes only
+// queue, schedule, cancel and read Graph results recorded by the server.
+
+export function listSocialPosts(range?: {
+  start: string;
+  end: string;
+}): Promise<{ items: SocialPost[] }> {
+  const query = range
+    ? `?${new URLSearchParams({ start: range.start, end: range.end }).toString()}`
+    : "";
+  return request<{ items: SocialPost[] }>(`/social/posts${query}`);
+}
+
+export function getSocialPost(postId: string): Promise<SocialPost> {
+  return request<SocialPost>(`/social/posts/${encodeURIComponent(postId)}`);
+}
+
+export function validateSocialPost(input: SocialPostInput): Promise<SocialValidationReport> {
+  return jsonRequest<SocialValidationReport>("/social/posts/validate", "POST", input);
+}
+
+export function createSocialPost(input: SocialPostInput): Promise<SocialPost> {
+  return jsonRequest<SocialPost>("/social/posts", "POST", input);
+}
+
+export function updateSocialPost(postId: string, input: SocialPostInput): Promise<SocialPost> {
+  return jsonRequest<SocialPost>(`/social/posts/${encodeURIComponent(postId)}`, "PATCH", input);
+}
+
+export function deleteSocialPost(postId: string): Promise<{ id: string; deleted: boolean }> {
+  return jsonRequest(`/social/posts/${encodeURIComponent(postId)}`, "DELETE");
+}
+
+export function scheduleSocialPost(
+  postId: string,
+  scheduledAt: string,
+  timezone: string,
+): Promise<SocialPost> {
+  return jsonRequest<SocialPost>(
+    `/social/posts/${encodeURIComponent(postId)}/schedule`,
+    "POST",
+    { scheduled_at: scheduledAt, timezone },
+  );
+}
+
+export function publishSocialPostNow(postId: string): Promise<SocialPost> {
+  return jsonRequest<SocialPost>(`/social/posts/${encodeURIComponent(postId)}/publish`, "POST", {});
+}
+
+export function cancelSocialPost(postId: string): Promise<SocialPost> {
+  return jsonRequest<SocialPost>(`/social/posts/${encodeURIComponent(postId)}/cancel`, "POST", {});
+}
+
+export function listSocialMedia(): Promise<{
+  uploads: SocialMediaItem[];
+  studio: SocialMediaItem[];
+}> {
+  return request("/social/media");
+}
+
+export function uploadSocialMedia(file: File): Promise<SocialMediaItem> {
+  const body = new FormData();
+  body.set("file", file);
+  return request<SocialMediaItem>("/social/media", { method: "POST", body });
+}
+
+export function deleteSocialMedia(mediaId: string): Promise<{ id: string; deleted: boolean }> {
+  return jsonRequest(`/social/media/${encodeURIComponent(mediaId)}`, "DELETE");
+}
+
+export function socialAiAssist(input: {
+  mode: "draft" | "improve" | "hashtags";
+  text: string;
+  topic: string;
+  language: string;
+  platforms: ("facebook" | "instagram")[];
+  tone: string;
+}): Promise<SocialAiAssistResult> {
+  return jsonRequest<SocialAiAssistResult>("/social/ai/assist", "POST", input);
+}
+
+// --- Meta Ads for users (P4). The ads permission is requested incrementally on
+// the Meta login; campaigns are created PAUSED and activation needs a typed
+// confirmation under the Owner spend caps. No token ever reaches the browser.
+
+export function getAdsAccess(): Promise<AdsAccess> {
+  return request<AdsAccess>("/ads/access");
+}
+
+export function startAdsConnect(locale: string): Promise<{ authorize_url: string; expires_in: number }> {
+  return jsonRequest("/ads/connect/meta/start", "POST", { locale });
+}
+
+export function listAdsConnections(): Promise<{ items: AdsConnection[] }> {
+  return request<{ items: AdsConnection[] }>("/ads/connections");
+}
+
+export function listAvailableAdAccounts(input: {
+  source: "oauth" | "owner_token";
+  connectionId?: string | null;
+}): Promise<{ items: AdsAvailableAccount[] }> {
+  const query = new URLSearchParams({ source: input.source });
+  if (input.connectionId) query.set("connection_id", input.connectionId);
+  return request<{ items: AdsAvailableAccount[] }>(`/ads/accounts/available?${query.toString()}`);
+}
+
+export function linkAdAccounts(input: {
+  source: "oauth" | "owner_token";
+  connection_id?: string | null;
+  ad_account_ids: string[];
+}): Promise<{ items: AdAccountLink[] }> {
+  return jsonRequest("/ads/accounts", "POST", input);
+}
+
+export function listAdAccountLinks(): Promise<{ items: AdAccountLink[] }> {
+  return request<{ items: AdAccountLink[] }>("/ads/accounts");
+}
+
+export function updateAdAccountLink(linkId: string, input: { cpa_target_minor: number | null }): Promise<AdAccountLink> {
+  return jsonRequest<AdAccountLink>(`/ads/accounts/${encodeURIComponent(linkId)}`, "PATCH", input);
+}
+
+export function unlinkAdAccount(linkId: string): Promise<AdAccountLink> {
+  return jsonRequest<AdAccountLink>(`/ads/accounts/${encodeURIComponent(linkId)}`, "DELETE");
+}
+
+export function requestAdAccountSync(linkId: string): Promise<AdAccountLink> {
+  return jsonRequest<AdAccountLink>(`/ads/accounts/${encodeURIComponent(linkId)}/sync`, "POST", {});
+}
+
+export function getAdsAnalytics(linkId: string, range?: { from: string; to: string }): Promise<AdsDashboard> {
+  const query = new URLSearchParams({ link_id: linkId });
+  if (range) {
+    query.set("date_from", range.from);
+    query.set("date_to", range.to);
+  }
+  return request<AdsDashboard>(`/ads/analytics?${query.toString()}`);
+}
+
+export function getAdsUsage(linkId: string): Promise<AdsUsage> {
+  return request<AdsUsage>(`/ads/usage?${new URLSearchParams({ link_id: linkId }).toString()}`);
+}
+
+export function createAdsRecommendations(input: {
+  link_id: string;
+  language: string;
+  external_processing_confirmed: boolean;
+}): Promise<AdsRecommendationRun> {
+  return jsonRequest<AdsRecommendationRun>("/ads/recommendations", "POST", input);
+}
+
+export function getLatestAdsRecommendations(linkId: string): Promise<{ item: AdsRecommendationRun | null }> {
+  return request(`/ads/recommendations?${new URLSearchParams({ link_id: linkId }).toString()}`);
+}
+
+export function listAdsCampaigns(): Promise<{ items: AdsCampaign[] }> {
+  return request<{ items: AdsCampaign[] }>("/ads/campaigns");
+}
+
+export function createAdsCampaign(input: AdsCampaignInput): Promise<AdsCampaign> {
+  return jsonRequest<AdsCampaign>("/ads/campaigns", "POST", input);
+}
+
+export function provisionAdsCampaign(campaignId: string): Promise<AdsCampaign> {
+  return jsonRequest<AdsCampaign>(`/ads/campaigns/${encodeURIComponent(campaignId)}/provision`, "POST", {});
+}
+
+export function activateAdsCampaign(
+  campaignId: string,
+  input: { confirmation: string; confirmed_budget_minor: number },
+): Promise<AdsCampaign> {
+  return jsonRequest<AdsCampaign>(`/ads/campaigns/${encodeURIComponent(campaignId)}/activate`, "POST", input);
+}
+
+export function pauseAdsCampaign(campaignId: string): Promise<AdsCampaign> {
+  return jsonRequest<AdsCampaign>(`/ads/campaigns/${encodeURIComponent(campaignId)}/pause`, "POST", {});
+}
+
+// --- Social unified inbox (P3 3.6). Replies go through the Graph API on the
+// server; DMs outside Meta's 24-hour window are refused there.
+
+export function getSocialInboxStatus(): Promise<SocialInboxReadiness> {
+  return request<SocialInboxReadiness>("/social/inbox/status");
+}
+
+export function subscribeSocialInboxAccount(accountId: string): Promise<SocialInboxAccountReadiness> {
+  return jsonRequest<SocialInboxAccountReadiness>(
+    `/social/inbox/accounts/${encodeURIComponent(accountId)}/subscribe`,
+    "POST",
+    {},
+  );
+}
+
+export function listSocialInboxConversations(filters: {
+  platform?: "facebook" | "instagram";
+  channel?: "comment" | "dm";
+  unread?: boolean;
+  status?: "open" | "pending" | "closed";
+} = {}): Promise<{ items: SocialInboxConversation[]; unread_conversations: number; has_more: boolean }> {
+  const params = new URLSearchParams();
+  if (filters.platform) params.set("platform", filters.platform);
+  if (filters.channel) params.set("channel", filters.channel);
+  if (filters.unread !== undefined) params.set("unread", String(filters.unread));
+  if (filters.status) params.set("status", filters.status);
+  const query = params.toString() ? `?${params.toString()}` : "";
+  return request(`/social/inbox/conversations${query}`);
+}
+
+export function getSocialInboxConversation(conversationId: string): Promise<SocialInboxThread> {
+  return request<SocialInboxThread>(`/social/inbox/conversations/${encodeURIComponent(conversationId)}`);
+}
+
+export function updateSocialInboxConversation(
+  conversationId: string,
+  changes: { read?: boolean; status?: "open" | "pending" | "closed"; assigned_to_id?: string; unassign?: boolean },
+): Promise<SocialInboxThread> {
+  return jsonRequest<SocialInboxThread>(
+    `/social/inbox/conversations/${encodeURIComponent(conversationId)}`,
+    "PATCH",
+    changes,
+  );
+}
+
+export function replySocialInboxConversation(conversationId: string, text: string): Promise<SocialInboxThread> {
+  return jsonRequest<SocialInboxThread>(
+    `/social/inbox/conversations/${encodeURIComponent(conversationId)}/reply`,
+    "POST",
+    { text },
+  );
+}
+
+export function suggestSocialInboxReply(
+  conversationId: string,
+  input: { language: string; tone: string },
+): Promise<SocialInboxSuggestion> {
+  return jsonRequest<SocialInboxSuggestion>(
+    `/social/inbox/conversations/${encodeURIComponent(conversationId)}/suggest`,
+    "POST",
+    input,
+  );
+}
+
+export function setSocialInboxMessageVisibility(messageId: string, hidden: boolean): Promise<SocialInboxThread> {
+  return jsonRequest<SocialInboxThread>(
+    `/social/inbox/messages/${encodeURIComponent(messageId)}/visibility`,
+    "POST",
+    { hidden },
+  );
+}
+
+// Public status of a Meta data-deletion request (no sign-in needed).
+export function getMetaDataDeletionStatus(code: string): Promise<MetaDataDeletionStatus> {
+  return request<MetaDataDeletionStatus>(
+    `/social/meta/data-deletion/status?code=${encodeURIComponent(code)}`,
+    { auth: false },
   );
 }

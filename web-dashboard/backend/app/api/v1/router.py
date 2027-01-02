@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Depends
 
 from app.api.owner import (
+    ads_management as owner_ads_management,
     conversation_governance as owner_conversation_governance,
     external_activation as owner_external_activation,
     growth_access as owner_growth_access,
@@ -24,6 +25,7 @@ from app.api.owner import (
 from app.api.owner import portal as owner_portal
 from app.api.v1.endpoints import (
     academy,
+    ads,
     ai_agents,
     ai_providers,
     auth,
@@ -65,6 +67,7 @@ from app.api.v1.endpoints import (
     portal,
     professional,
     project_executions,
+    project_previews,
     project_conversations,
     realtime_media,
     projects,
@@ -75,6 +78,10 @@ from app.api.v1.endpoints import (
     security_lab,
     servers,
     settings,
+    social,
+    social_inbox,
+    social_meta_callbacks,
+    social_publishing,
     studio,
     support,
     tasks,
@@ -110,6 +117,7 @@ api_router.include_router(
 api_router.include_router(studio.router, prefix="/studio", tags=["Production Studio"])
 api_router.include_router(live_media.router, prefix="/studio/live-media", tags=["Live Media Studio"])
 api_router.include_router(identity_media.router)
+api_router.include_router(project_previews.router)
 api_router.include_router(
     mobile_delivery.router, prefix="/mobile", tags=["Mobile Delivery"]
 )
@@ -242,6 +250,11 @@ api_router.include_router(growth_inbox.router, prefix="/growth-social/inbox", ta
 api_router.include_router(growth_paid_campaigns.router, prefix="/growth-social/paid-campaigns", tags=["Growth Paid Campaigns"])
 api_router.include_router(growth_provider_connectors.router, prefix="/growth-social", tags=["Growth Provider Connectors"])
 api_router.include_router(growth_social_accounts.router, prefix="/growth-social", tags=["Growth Social Accounts"])
+api_router.include_router(social.router, prefix="/social", tags=["Social Connectors"])
+api_router.include_router(social_publishing.router, prefix="/social", tags=["Social Publishing"])
+api_router.include_router(ads.router, prefix="/ads", tags=["Meta Ads"])
+api_router.include_router(social_inbox.router, prefix="/social", tags=["Social Inbox"])
+api_router.include_router(social_meta_callbacks.router, prefix="/social", tags=["Social Meta Callbacks"])
 api_router.include_router(
     user_telegram.router,
     prefix="/telegram",
@@ -314,6 +327,7 @@ owner_router.include_router(control_plane.router)
 owner_router.include_router(owner_growth_access.router)
 owner_router.include_router(owner_growth_pilots.router)
 owner_router.include_router(owner_growth_paid_campaigns.router)
+owner_router.include_router(owner_ads_management.router)
 owner_router.include_router(owner_project_ai.router)
 owner_router.include_router(owner_external_activation.router)
 owner_router.include_router(owner_studio_governance.router)

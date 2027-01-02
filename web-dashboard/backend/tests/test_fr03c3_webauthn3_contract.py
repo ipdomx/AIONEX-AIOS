@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import json
-from importlib.metadata import version
+
+from tests.pinned_versions import assert_installed_pin
 
 from webauthn import (
     generate_authentication_options,
@@ -17,7 +18,7 @@ from webauthn.helpers.structs import (
 
 
 def test_webauthn3_registration_and_authentication_options_match_aionex_policy() -> None:
-    assert version("webauthn") == "3.0.0"
+    assert_installed_pin("webauthn", 3)
 
     registration = generate_registration_options(
         rp_id="ai.vip-e.net",

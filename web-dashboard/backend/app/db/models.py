@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     JSON,
     BigInteger,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -2243,6 +2244,586 @@ class GrowthSocialAccount(Base, TimestampMixin):
     provider_metadata: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     settings: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    # P3 OAuth-connected assets. The asset token is Fernet-encrypted at rest
+    # and is never serialized; GS-03 operator rows leave these columns empty.
+    connection_id: Mapped[str | None] = mapped_column(
+        ForeignKey("social_connections.id", ondelete="SET NULL"), index=True
+    )
+    connected_via: Mapped[str | None] = mapped_column(String(24))
+    avatar_url: Mapped[str | None] = mapped_column(String(1024))
+    scopes: Mapped[list[str] | None] = mapped_column(JSON)
+    token_ciphertext: Mapped[str | None] = mapped_column(Text)
+
+
+class SocialConnection(Base, TimestampMixin):
+    """One user's OAuth grant with a social provider (P3 connector framework).
+
+    The provider user token is Fernet-encrypted at rest and never serialized.
+    Connectable assets (Pages, Instagram Business accounts, ...) selected from
+    the grant become ``GrowthSocialAccount`` rows linked by ``connection_id``.
+    """
+
+    __tablename__ = "social_connections"
+    __table_args__ = (
+        UniqueConstraint(
+            "organization_id",
+            "user_id",
+            "provider",
+            "external_user_id",
+            name="uq_social_connection_user_provider_external",
+        ),
+        Index(
+            "ix_social_connections_org_user_provider",
+            "organization_id",
+            "user_id",
+            "provider",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    provider: Mapped[str] = mapped_column(String(40), nullable=False)
+    external_user_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    display_name: Mapped[str] = mapped_column(String(240), nullable=False)
+    avatar_url: Mapped[str | None] = mapped_column(String(1024))
+    requested_scopes: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    granted_scopes: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    token_ciphertext: Mapped[str | None] = mapped_column(Text)
+    token_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(
+        String(32), default="pending_selection", nullable=False
+    )
+    health_state: Mapped[str] = mapped_column(String(32), default="unknown", nullable=False)
+    health_reasons: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    last_health_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+
+
+class SocialOAuthState(Base, TimestampMixin):
+    """Single-use OAuth ``state`` bound to a user, an org and a browser cookie.
+
+    Only digests of the state and browser binding are stored; the PKCE
+    verifier is Fernet-encrypted. A row is consumed on its first callback.
+    """
+
+    __tablename__ = "social_oauth_states"
+    __table_args__ = (
+        Index("ix_social_oauth_states_user_expiry", "user_id", "expires_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    state_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    provider: Mapped[str] = mapped_column(String(40), nullable=False)
+    browser_binding_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    code_verifier_ciphertext: Mapped[str | None] = mapped_column(Text)
+    locale: Mapped[str] = mapped_column(String(8), default="en", nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # P4: "social" (Pages/Instagram) or "ads" (incremental ads permission).
+    purpose: Mapped[str] = mapped_column(
+        String(16), default="social", server_default="social", nullable=False
+    )
+
+
+class SocialMediaUpload(Base, TimestampMixin):
+    """A user's composer upload in private media storage (P3 publishing).
+
+    Only the uploader can attach it to a post. Providers that need a public
+    URL get a short-lived signed bridge URL or a storage presigned URL.
+    """
+
+    __tablename__ = "social_media_uploads"
+    __table_args__ = (
+        Index("ix_social_media_uploads_org_user_created", "organization_id", "user_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    filename: Mapped[str] = mapped_column(String(200), nullable=False)
+    media_type: Mapped[str] = mapped_column(String(80), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    width: Mapped[int | None] = mapped_column(Integer)
+    height: Mapped[int | None] = mapped_column(Integer)
+    duration_ms: Mapped[int | None] = mapped_column(Integer)
+    storage_backend: Mapped[str] = mapped_column(String(24), nullable=False)
+    storage_key: Mapped[str] = mapped_column(String(512), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="ready", nullable=False)
+
+
+class SocialPost(Base, TimestampMixin):
+    """A composed post published to one or more OAuth-connected accounts.
+
+    Status: draft, scheduled, publishing, published, partially_failed, failed,
+    canceled. Each target account has its own ``SocialPostTarget`` result.
+    """
+
+    __tablename__ = "social_posts"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id", "client_idempotency_key", name="uq_social_posts_user_idempotency"
+        ),
+        Index("ix_social_posts_org_user_scheduled", "organization_id", "user_id", "scheduled_at"),
+        Index("ix_social_posts_status_scheduled", "status", "scheduled_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    status: Mapped[str] = mapped_column(String(24), default="draft", nullable=False)
+    post_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    caption: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    link_url: Mapped[str | None] = mapped_column(String(2048))
+    media: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    timezone: Mapped[str] = mapped_column(String(64), default="UTC", nullable=False)
+    retry_policy: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    client_idempotency_key: Mapped[str | None] = mapped_column(String(80))
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    canceled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+
+
+class SocialPostTarget(Base, TimestampMixin):
+    """One account's publish job and result for a ``SocialPost``.
+
+    ``idempotency_key`` is unique; ``dispatch_started_at`` is written and
+    committed before the first provider call that can create a post, so an
+    interrupted publish is never replayed blindly.
+    """
+
+    __tablename__ = "social_post_targets"
+    __table_args__ = (
+        UniqueConstraint("post_id", "account_id", name="uq_social_post_targets_post_account"),
+        UniqueConstraint("idempotency_key", name="uq_social_post_targets_idempotency_key"),
+        Index("ix_social_post_targets_status_next", "status", "next_attempt_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    post_id: Mapped[str] = mapped_column(
+        ForeignKey("social_posts.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    account_id: Mapped[str | None] = mapped_column(
+        ForeignKey("growth_social_accounts.id", ondelete="SET NULL"), index=True
+    )
+    provider: Mapped[str] = mapped_column(String(40), nullable=False)
+    account_name: Mapped[str] = mapped_column(String(240), nullable=False)
+    overrides: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="pending", nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    lease_owner: Mapped[str | None] = mapped_column(String(64))
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    dispatch_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    container_id: Mapped[str | None] = mapped_column(String(64))
+    remote_post_id: Mapped[str | None] = mapped_column(String(128))
+    permalink: Mapped[str | None] = mapped_column(String(1024))
+    error_code: Mapped[str | None] = mapped_column(String(120))
+    error_message: Mapped[str | None] = mapped_column(String(500))
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+
+
+class SocialPostAttempt(Base, TimestampMixin):
+    """Append-only result log of every publish attempt for a target."""
+
+    __tablename__ = "social_post_attempts"
+    __table_args__ = (
+        UniqueConstraint("target_id", "attempt_number", name="uq_social_post_attempts_number"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    target_id: Mapped[str] = mapped_column(
+        ForeignKey("social_post_targets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    attempt_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    worker: Mapped[str] = mapped_column(String(64), nullable=False)
+    outcome: Mapped[str] = mapped_column(String(24), nullable=False)
+    transient: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    error_code: Mapped[str | None] = mapped_column(String(120))
+    error_message: Mapped[str | None] = mapped_column(String(500))
+    remote_post_id: Mapped[str | None] = mapped_column(String(128))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SocialInboxConversation(Base, TimestampMixin):
+    """One unified-inbox conversation on an OAuth-connected account (P3 3.6).
+
+    ``channel`` is ``comment`` (a top-level comment with its replies on a
+    Facebook Page post or Instagram media) or ``dm`` (a Messenger or Instagram
+    Direct thread with one participant). It belongs to the account's owner
+    (``user_id``); nobody else in the organization can read or answer it.
+    ``last_inbound_at`` drives Meta's 24-hour messaging window for DMs.
+    """
+
+    __tablename__ = "social_inbox_conversations"
+    __table_args__ = (
+        UniqueConstraint(
+            "account_id", "external_thread_ref", name="uq_social_inbox_conversations_thread"
+        ),
+        Index(
+            "ix_social_inbox_conversations_owner_last",
+            "organization_id",
+            "user_id",
+            "last_message_at",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    account_id: Mapped[str] = mapped_column(
+        ForeignKey("growth_social_accounts.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    provider: Mapped[str] = mapped_column(String(40), nullable=False)
+    channel: Mapped[str] = mapped_column(String(16), nullable=False)
+    external_thread_ref: Mapped[str] = mapped_column(String(255), nullable=False)
+    object_ref: Mapped[str | None] = mapped_column(String(128))
+    participant_ref: Mapped[str | None] = mapped_column(String(128))
+    participant_name: Mapped[str | None] = mapped_column(String(240))
+    status: Mapped[str] = mapped_column(String(16), default="open", nullable=False)
+    unread_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    assigned_to_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    last_message_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_inbound_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_message_preview: Mapped[str] = mapped_column(String(280), default="", nullable=False)
+    sentiment: Mapped[str] = mapped_column(String(16), default="neutral", nullable=False)
+    tags: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+
+
+class SocialInboxMessage(Base, TimestampMixin):
+    """One comment, reply or direct message in a unified-inbox conversation.
+
+    ``(account_id, external_message_ref)`` is unique, so the webhook and the
+    poll fallback can deliver the same Meta object any number of times.
+    """
+
+    __tablename__ = "social_inbox_messages"
+    __table_args__ = (
+        UniqueConstraint(
+            "account_id", "external_message_ref", name="uq_social_inbox_messages_external"
+        ),
+        Index("ix_social_inbox_messages_conversation_sent", "conversation_id", "sent_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    conversation_id: Mapped[str] = mapped_column(
+        ForeignKey("social_inbox_conversations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    account_id: Mapped[str] = mapped_column(
+        ForeignKey("growth_social_accounts.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    external_message_ref: Mapped[str] = mapped_column(String(255), nullable=False)
+    parent_ref: Mapped[str | None] = mapped_column(String(255))
+    direction: Mapped[str] = mapped_column(String(16), nullable=False)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    author_ref: Mapped[str | None] = mapped_column(String(128))
+    author_name: Mapped[str | None] = mapped_column(String(240))
+    body: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    attachments: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    removed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    source: Mapped[str] = mapped_column(String(16), nullable=False)
+    sent_by_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class SocialWebhookEvent(Base, TimestampMixin):
+    """Idempotency ledger for signed Meta webhook changes (no message text)."""
+
+    __tablename__ = "social_webhook_events"
+    __table_args__ = (
+        UniqueConstraint("provider", "event_key", name="uq_social_webhook_events_key"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    provider: Mapped[str] = mapped_column(String(40), nullable=False)
+    event_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    object_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    field: Mapped[str] = mapped_column(String(32), nullable=False)
+    entry_ref: Mapped[str] = mapped_column(String(64), nullable=False)
+    outcome: Mapped[str] = mapped_column(String(24), nullable=False)
+    matched_accounts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class SocialDataDeletionRequest(Base, TimestampMixin):
+    """A Meta data-deletion or deauthorize callback and what it removed.
+
+    Only a digest of the app-scoped Meta user id is kept. The confirmation
+    code is returned to Meta and lets the person check the status page.
+    """
+
+    __tablename__ = "social_data_deletion_requests"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    provider: Mapped[str] = mapped_column(String(40), nullable=False)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    confirmation_code: Mapped[str] = mapped_column(String(32), nullable=False, unique=True)
+    external_user_digest: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    connections_revoked: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    accounts_cleared: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    conversations_deleted: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AdAccountLink(Base, TimestampMixin):
+    """A Meta ad account one user selected for ads management (P4, roadmap 4.1).
+
+    Scoped to the organization *and* the user who linked it. ``source`` is
+    ``oauth`` (the user's own Meta login grant in ``social_connections``) or
+    ``owner_token`` (the Super Owner's operator token file, owner only). No
+    token is stored here; the grant's encrypted token is used at call time.
+    """
+
+    __tablename__ = "ad_account_links"
+    __table_args__ = (
+        UniqueConstraint(
+            "organization_id", "user_id", "ad_account_id", name="uq_ad_account_links_user_account"
+        ),
+        Index("ix_ad_account_links_status_next_sync", "status", "next_sync_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    connection_id: Mapped[str | None] = mapped_column(
+        ForeignKey("social_connections.id", ondelete="SET NULL"), index=True
+    )
+    source: Mapped[str] = mapped_column(String(16), default="oauth", nullable=False)
+    provider: Mapped[str] = mapped_column(String(16), default="meta", nullable=False)
+    ad_account_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    name: Mapped[str] = mapped_column(String(240), nullable=False)
+    currency: Mapped[str] = mapped_column(String(8), nullable=False)
+    timezone_name: Mapped[str] = mapped_column(String(64), default="UTC", nullable=False)
+    account_status: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    business_name: Mapped[str | None] = mapped_column(String(240))
+    status: Mapped[str] = mapped_column(String(16), default="active", nullable=False)
+    cpa_target_minor: Mapped[int | None] = mapped_column(BigInteger)
+    insights_synced_through: Mapped[date | None] = mapped_column(Date)
+    last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    next_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    throttle_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sync_state: Mapped[str] = mapped_column(String(24), default="pending", nullable=False)
+    sync_error: Mapped[str | None] = mapped_column(String(120))
+    lease_owner: Mapped[str | None] = mapped_column(String(80))
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+
+
+class AdInsightDaily(Base, TimestampMixin):
+    """One day of Meta Insights for one campaign/adset/ad, optionally broken down.
+
+    The natural key (link, level, object, date, breakdown, value) is unique, so
+    re-ingesting a window replaces rows instead of duplicating them.
+    """
+
+    __tablename__ = "ad_insights_daily"
+    __table_args__ = (
+        UniqueConstraint(
+            "link_id",
+            "level",
+            "object_id",
+            "day",
+            "breakdown",
+            "breakdown_value",
+            name="uq_ad_insights_daily_natural_key",
+        ),
+        Index("ix_ad_insights_daily_link_level_day", "link_id", "level", "breakdown", "day"),
+        Index("ix_ad_insights_daily_org_user_day", "organization_id", "user_id", "day"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    link_id: Mapped[str] = mapped_column(
+        ForeignKey("ad_account_links.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    level: Mapped[str] = mapped_column(String(16), nullable=False)
+    object_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    object_name: Mapped[str] = mapped_column(String(240), default="", nullable=False)
+    campaign_id: Mapped[str | None] = mapped_column(String(32))
+    adset_id: Mapped[str | None] = mapped_column(String(32))
+    day: Mapped[date] = mapped_column(Date, nullable=False)
+    breakdown: Mapped[str] = mapped_column(String(24), default="none", nullable=False)
+    breakdown_value: Mapped[str] = mapped_column(String(80), default="", nullable=False)
+    currency: Mapped[str] = mapped_column(String(8), nullable=False)
+    spend: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    impressions: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    reach: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    clicks: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    link_clicks: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    conversions: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    conversion_value: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    frequency: Mapped[float | None] = mapped_column(Float)
+    ctr: Mapped[float | None] = mapped_column(Float)
+    cpc: Mapped[float | None] = mapped_column(Float)
+    cpm: Mapped[float | None] = mapped_column(Float)
+    actions: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class AdInsightSyncRun(Base, TimestampMixin):
+    """Audit trail of one insights ingestion run, including async report runs."""
+
+    __tablename__ = "ad_insight_sync_runs"
+    __table_args__ = (
+        Index("ix_ad_insight_sync_runs_link_started", "link_id", "started_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    link_id: Mapped[str] = mapped_column(
+        ForeignKey("ad_account_links.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    mode: Mapped[str] = mapped_column(String(16), nullable=False)
+    date_from: Mapped[date] = mapped_column(Date, nullable=False)
+    date_to: Mapped[date] = mapped_column(Date, nullable=False)
+    report_run_ids: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    rows_upserted: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    calls: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    throttle: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    error_code: Mapped[str | None] = mapped_column(String(120))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AdCampaign(Base, TimestampMixin):
+    """A Meta campaign a user created from the platform (P4, roadmap 4.5).
+
+    Always created PAUSED on Meta (campaign, ad set, creative, ad). Activation
+    is a separate typed-confirmation action under the Owner spend guard, and
+    the insights worker auto-pauses it when the user's spend cap is reached.
+    """
+
+    __tablename__ = "ad_campaigns"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id", "client_idempotency_key", name="uq_ad_campaigns_user_idempotency"
+        ),
+        Index("ix_ad_campaigns_org_user_status", "organization_id", "user_id", "status"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    link_id: Mapped[str] = mapped_column(
+        ForeignKey("ad_account_links.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(240), nullable=False)
+    objective: Mapped[str] = mapped_column(String(40), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="draft", nullable=False)
+    currency: Mapped[str] = mapped_column(String(8), nullable=False)
+    daily_budget_minor: Mapped[int | None] = mapped_column(BigInteger)
+    lifetime_budget_minor: Mapped[int | None] = mapped_column(BigInteger)
+    start_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    end_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    targeting: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    creative: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    client_idempotency_key: Mapped[str | None] = mapped_column(String(80))
+    meta_campaign_id: Mapped[str | None] = mapped_column(String(32))
+    meta_adset_id: Mapped[str | None] = mapped_column(String(32))
+    meta_creative_id: Mapped[str | None] = mapped_column(String(32))
+    meta_ad_id: Mapped[str | None] = mapped_column(String(32))
+    spend_to_date: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    spend_today: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    activated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    pause_reason: Mapped[str | None] = mapped_column(String(64))
+    guard_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    error_code: Mapped[str | None] = mapped_column(String(120))
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+
+
+class AdRecommendationRun(Base, TimestampMixin):
+    """AI recommendations grounded on stored metrics (P4, roadmap 4.4). Advisory only."""
+
+    __tablename__ = "ad_recommendation_runs"
+    __table_args__ = (
+        Index("ix_ad_recommendation_runs_org_user_created", "organization_id", "user_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    link_id: Mapped[str] = mapped_column(
+        ForeignKey("ad_account_links.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    period_from: Mapped[date] = mapped_column(Date, nullable=False)
+    period_to: Mapped[date] = mapped_column(Date, nullable=False)
+    provider: Mapped[str] = mapped_column(String(40), nullable=False)
+    model: Mapped[str] = mapped_column(String(120), nullable=False)
+    grounding: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    items: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    rejected: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
 
 class GrowthSocialProviderCapability(Base, TimestampMixin):

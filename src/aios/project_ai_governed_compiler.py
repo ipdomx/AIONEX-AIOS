@@ -12,12 +12,13 @@ import json
 import os
 import shutil
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
 from .controlled_project_builder import ControlledProjectBuildError, ControlledProjectBuilder
 from .project_ai_compact_spec import CompactProjectSpecError, expand_compact_product_spec
+from .project_identity import apply_identity, requirements_coverage
 from .full_project_cycle import FullProjectCycle
 from .organization import EngineeringOrganization
 
@@ -54,6 +55,8 @@ class ProjectAIGovernedBuildResult:
     application_type: str
     implementation_capabilities: dict[str, Any]
     readiness_score: float
+    # What the user asked for: applied, and plainly not delivered (project_identity).
+    requirements_coverage: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -297,6 +300,9 @@ class ProjectAIGovernedCompiler:
             raise ProjectAIGovernedBuildError(
                 "provider output did not meet the safe product schema"
             ) from exc
+        # The user's own name and colours win over the model's (project_identity).
+        specification = apply_identity(project, selected_objective, specification)
+        coverage = requirements_coverage(project, selected_objective, specification)
 
         root = ControlledProjectBuilder._prepare_root(self.output_root)
         destination = ControlledProjectBuilder._contained(root, root / safe_id)
@@ -458,6 +464,7 @@ class ProjectAIGovernedCompiler:
                 "validated_route_evidence": coder,
                 "source_specification_kind": source_specification_kind,
                 "specification": specification,
+                "requirements_coverage": coverage,
                 "planning": planning_summary,
                 "project_profile": profile,
                 "files": file_hashes,
@@ -550,6 +557,7 @@ class ProjectAIGovernedCompiler:
                     (final.get("implementation") or {}).get("capabilities") or {}
                 ),
                 readiness_score=float(final.get("readiness_score") or 0.0),
+                requirements_coverage=coverage,
             )
         except BaseException:
             if staging.exists():

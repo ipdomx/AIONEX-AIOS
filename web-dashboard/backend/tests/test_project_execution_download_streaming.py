@@ -101,7 +101,7 @@ async def test_cancelling_download_closes_temporary_archive_and_releases_slot(
         actor=SimpleNamespace(organization_id="synthetic-tenant"),
         session=DummyReadOnlySession(evidence),
     )
-    first = await anext(result.body_iterator)
+    first = await result.body_iterator.__anext__()
     assert first.startswith(b"PK")
     await result.body_iterator.aclose()
     assert _download_archive_slots._value == initial
