@@ -26,6 +26,8 @@ import {
 } from "@/lib/live-media-api";
 import { listProjectOptions, type ProjectOption } from "@/lib/studio-api";
 
+import { DubbingSegmentRepair } from "./dubbing-segment-repair";
+
 const inputClass =
   "glass-input w-full rounded-xl px-4 py-3 text-sm text-white outline-hidden disabled:cursor-not-allowed disabled:opacity-50";
 const labelClass = "space-y-2 text-xs font-medium text-white/60";
@@ -35,6 +37,7 @@ const terminal = new Set([
   "cancelled",
   "blocked",
   "needs_review",
+  "speech_failed",
 ]);
 
 const kinds: Array<{
@@ -119,7 +122,11 @@ function amount(value: string) {
 
 function statusTone(status: string) {
   if (status === "completed") return "text-emerald-300";
-  if (["failed", "cancelled", "blocked", "needs_review"].includes(status))
+  if (
+    ["failed", "cancelled", "blocked", "needs_review", "speech_failed"].includes(
+      status,
+    )
+  )
     return "text-rose-300";
   if (["queued", "running", "rendering", "submitted"].includes(status))
     return "text-amber-300";
@@ -132,6 +139,7 @@ export default function LiveMediaStudioPage() {
     useState<LiveMediaCapabilities | null>(null);
   const [projects, setProjects] = useState<ProjectOption[]>([]);
   const [jobs, setJobs] = useState<LiveMediaJob[]>([]);
+  const [repairId, setRepairId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState(
@@ -1089,6 +1097,17 @@ export default function LiveMediaStudioPage() {
         </aside>
       </form>
 
+      {repairId && (
+        <DubbingSegmentRepair
+          executionId={repairId}
+          onClose={() => setRepairId(null)}
+          onChanged={(text) => {
+            setMessage(text);
+            void load();
+          }}
+        />
+      )}
+
       <div className="glass-card p-5">
         <div className="flex items-center justify-between gap-3">
           <div>
@@ -1114,6 +1133,7 @@ export default function LiveMediaStudioPage() {
                 <th className="pb-3">Attempts</th>
                 <th className="pb-3">Actual cost</th>
                 <th className="pb-3">Created</th>
+                <th className="pb-3" />
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
@@ -1143,11 +1163,23 @@ export default function LiveMediaStudioPage() {
                   <td className="py-3 text-white/40">
                     {new Date(job.created_at).toLocaleString()}
                   </td>
+                  <td className="py-3 text-right">
+                    {job.kind === "dubbing" &&
+                      job.status === "speech_failed" && (
+                        <button
+                          type="button"
+                          className="btn-secondary text-xs"
+                          onClick={() => setRepairId(job.id)}
+                        >
+                          Fix segments
+                        </button>
+                      )}
+                  </td>
                 </tr>
               ))}
               {!jobs.length && (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-white/35">
+                  <td colSpan={7} className="py-8 text-center text-white/35">
                     No live-media executions yet.
                   </td>
                 </tr>

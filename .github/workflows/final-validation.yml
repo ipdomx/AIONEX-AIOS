@@ -687,6 +687,25 @@ jobs:
             -e 's|^DATABASE_URL=.*|DATABASE_URL=|' \
             .env
           bare_project=aionex-bare-legacy-compat
+          # The check is about reading a legacy .env and preserving PostgreSQL data;
+          # it talks to the stack only through `compose exec`/`run`. Publishing
+          # host ports (80/443, 3000, 8000, 5432, 6379) made it fail whenever the
+          # runner already had one of them bound ("address already in use").
+          cat > docker-compose.ci-no-host-ports.yml <<'YAML'
+          services:
+            frontend:
+              ports: !reset []
+            backend:
+              ports: !reset []
+            postgres:
+              ports: !reset []
+            redis:
+              ports: !reset []
+            nginx:
+              ports: !reset []
+          YAML
+          export COMPOSE_FILE="docker-compose.yml:docker-compose.ci-no-host-ports.yml"
+          sudo ss -ltnp '( sport = :80 or sport = :443 or sport = :5432 or sport = :6379 or sport = :8000 or sport = :3000 )' || true
           cleanup() {
             exit_code=$?
             set +e
@@ -698,7 +717,7 @@ jobs:
             fi
             COMPOSE_PROJECT_NAME="$bare_project" \
               docker compose down --volumes --remove-orphans
-            rm -f .env
+            rm -f .env docker-compose.ci-no-host-ports.yml
             exit "$exit_code"
           }
           trap cleanup EXIT

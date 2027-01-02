@@ -46,10 +46,22 @@ def test_cancelled_google_subscription_keeps_access_until_expiry():
     svc=read('web-dashboard/backend/app/services/mobile_store_billing.py')
     assert 'status_ == "canceled" and expiry and expiry > _now()' in svc
 
-def test_mobile_clients_use_authenticated_server_verification():
-    ios=read('mobile/ios/AIONEXAIOS/StoreBilling.swift')
-    portal=read('mobile/ios/AIONEXAIOS/PortalView.swift')
-    android=read('mobile/android/app/src/main/java/net/vipe/aionex/PlayBillingManager.java')
-    assert 'Authorization' in ios and 'Bearer \\(accessToken)' in ios
-    assert "aionex.access_token" in portal
-    assert 'Authorization' in android and 'server_acknowledged' in android
+def test_native_app_uses_authenticated_server_verification():
+    purchases=read('app/lib/src/features/billing/store_purchases.dart')
+    client=read('app/lib/src/core/api/api_client.dart')
+    assert "'Authorization': 'Bearer $token'" in client
+    verify=purchases.index("'/billing/mobile-store/verify'")
+    complete=purchases.index('.complete(purchase)', verify)
+    # The store purchase is finished only after the server accepted it.
+    assert complete > verify
+    assert 'applicationUserName: accountId' in purchases
+
+
+def test_native_app_never_embeds_store_or_stripe_secrets():
+    native='\n'.join(
+        p.read_text(errors='ignore')
+        for base in ('app/lib', 'app/ios/Runner', 'app/android/app/src/main')
+        for p in (ROOT/base).rglob('*') if p.is_file()
+    )
+    for forbidden in ['APP_STORE_PRIVATE_KEY','GOOGLE_PLAY_SERVICE_ACCOUNT_JSON','STRIPE_SECRET_KEY','sk_live_','sk_test_']:
+        assert forbidden not in native
