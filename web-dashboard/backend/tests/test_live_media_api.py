@@ -254,10 +254,12 @@ def test_live_media_ui_offers_failed_dubbing_segment_repair() -> None:
 
     frontend = Path(__file__).resolve().parents[2] / "frontend/src"
     page = (frontend / "app/studio/live-media/page.tsx").read_text(encoding="utf-8")
+    repair = (frontend / "app/studio/live-media/dubbing-segment-repair.tsx").read_text(encoding="utf-8")
     api = (frontend / "lib/live-media-api.ts").read_text(encoding="utf-8")
     assert "/failed-segments" in api and "/replace" in api
-    assert "DubbingSegmentRepair" in page
-    assert "approved_additional_cost_usd" in page
+    assert "<DubbingSegmentRepair" in page and 'job.status === "speech_failed"' in page
+    assert "approved_additional_cost_usd" in repair
+    assert "synthetic_voice_disclosure_accepted: true" in repair
 
 
 def test_live_media_ui_exposes_fail_closed_synthetic_voice_disclosure() -> None:
