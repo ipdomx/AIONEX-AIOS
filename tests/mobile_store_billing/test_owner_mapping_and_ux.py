@@ -41,11 +41,11 @@ def test_six_portal_languages_have_store_subscription_copy():
         for key in ['sourceMobileStore','sourceWeb','manageStoreSubscription','restorePurchases']:
             assert data[key]
 
-def test_native_clients_have_localized_restore_and_manage_subscription():
-    ios=read('mobile/ios/AIONEXAIOS/SubscriptionView.swift')
-    android=read('mobile/android/app/src/main/java/net/vipe/aionex/PlayBillingManager.java')
-    for lang in ['"en"','"ar"','"fr"','"de"','"es"','"tr"']:
-        assert lang in ios
-        assert lang in android
-    assert 'https://apps.apple.com/account/subscriptions' in ios
-    assert 'https://play.google.com/store/account/subscriptions?package=' in android
+def test_native_app_has_localized_restore_and_manage_subscription():
+    # The Flutter app (app/) replaced the old WebView wrappers in mobile/.
+    for lang in ['ar','en','fr','de','es','tr']:
+        data=json.loads((ROOT/f'app/lib/l10n/app_{lang}.arb').read_text())
+        for key in ['billing_restorePurchases','billing_manageStoreSubscription','billing_sourceMobileStore']:
+            assert data[key]
+    billing=read('app/lib/src/features/billing/billing_page.dart')
+    assert "j['management_url']" in billing

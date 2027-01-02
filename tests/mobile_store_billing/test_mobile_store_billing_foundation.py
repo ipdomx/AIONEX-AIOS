@@ -27,7 +27,10 @@ def test_mobile_store_secrets_are_server_side_only():
     config=read('web-dashboard/backend/app/core/config.py')
     for key in ['APP_STORE_PRIVATE_KEY','GOOGLE_PLAY_SERVICE_ACCOUNT_JSON','APP_STORE_ROOT_CERTIFICATES_DIR','GOOGLE_PLAY_PUBSUB_AUDIENCE']:
         assert key in config
-    ios='\n'.join(p.read_text(errors='ignore') for p in (ROOT/'mobile/ios').rglob('*.swift'))
-    android='\n'.join(p.read_text(errors='ignore') for p in (ROOT/'mobile/android/app/src').rglob('*') if p.is_file())
-    assert 'APP_STORE_PRIVATE_KEY' not in ios
-    assert 'GOOGLE_PLAY_SERVICE_ACCOUNT_JSON' not in android
+    native='\n'.join(
+        p.read_text(errors='ignore')
+        for base in ('app/lib', 'app/ios/Runner', 'app/android/app/src')
+        for p in (ROOT/base).rglob('*') if p.is_file()
+    )
+    assert 'APP_STORE_PRIVATE_KEY' not in native
+    assert 'GOOGLE_PLAY_SERVICE_ACCOUNT_JSON' not in native
