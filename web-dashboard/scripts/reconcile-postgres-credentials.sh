@@ -31,8 +31,13 @@ if [[ -z "${ENV_FILE}" ]]; then
   fi
 fi
 
-[[ -f "${COMPOSE_FILE}" ]] ||
-  die "Compose file not found: ${COMPOSE_FILE}"
+# Like `docker compose`, COMPOSE_FILE may list several files separated by ":".
+IFS=: read -r -a compose_files <<<"${COMPOSE_FILE}"
+((${#compose_files[@]} > 0)) || die "Compose file not found: ${COMPOSE_FILE}"
+for compose_file in "${compose_files[@]}"; do
+  [[ -f "${compose_file}" ]] ||
+    die "Compose file not found: ${compose_file}"
+done
 if [[ -n "${ENV_FILE}" && ! -f "${ENV_FILE}" ]]; then
   die "environment file not found: ${ENV_FILE}"
 fi
@@ -48,7 +53,10 @@ if ! docker compose version >/dev/null 2>&1; then
   die "Docker Compose v2 is required"
 fi
 
-compose_args=(-f "${COMPOSE_FILE}")
+compose_args=()
+for compose_file in "${compose_files[@]}"; do
+  compose_args+=(-f "${compose_file}")
+done
 if [[ -n "${ENV_FILE}" ]]; then
   compose_args+=(--env-file "${ENV_FILE}")
 fi
