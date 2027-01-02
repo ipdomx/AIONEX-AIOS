@@ -524,8 +524,10 @@ def test_phase29h_frontend_pwa_android_and_ios_contracts() -> None:
     navigation = (root / "web-dashboard/frontend/src/config/owner-navigation.ts").read_text(encoding="utf-8")
     service_worker = (root / "vip-frontend/public/sw.js").read_text(encoding="utf-8")
     registration = (root / "vip-frontend/src/components/pwa/pwa-register.tsx").read_text(encoding="utf-8")
-    android = (root / "mobile/android/app/build.gradle").read_text(encoding="utf-8")
-    ios = (root / "mobile/ios/project.yml").read_text(encoding="utf-8")
+    # One Flutter code base (app/) ships Android and iOS; the old mobile/
+    # WebView wrappers were retired in N-11.
+    native = (root / "app/pubspec.yaml").read_text(encoding="utf-8")
+    android = (root / "app/android/app/build.gradle.kts").read_text(encoding="utf-8")
 
     assert "Queue durable Studio job" in studio_page
     assert "Protected asset library" in studio_page
@@ -540,9 +542,9 @@ def test_phase29h_frontend_pwa_android_and_ios_contracts() -> None:
     assert 'self.addEventListener("notificationclick"' in service_worker
     assert 'updateViaCache: "none"' in registration
     assert "controllerchange" in registration
-    assert "AIOS_ANDROID_VERSION_NAME" in android
-    assert "AIOS_ANDROID_VERSION_CODE" in android
-    assert "MARKETING_VERSION: 1.6.0" in ios
+    assert "version: 1." in native
+    assert 'applicationId = "net.vipe.aionex"' in android
+    assert not (root / "mobile").exists()
     assert "CURRENT_PROJECT_VERSION: 10600" in ios
 
 

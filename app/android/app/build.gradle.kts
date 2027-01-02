@@ -17,7 +17,7 @@ android {
     defaultConfig {
         // Same id as the current Play listing, so the store update replaces the old shell app.
         applicationId = "net.vipe.aionex"
-        // Android 8.1+, the same floor as mobile/android.
+        // Android 8.1+, the same floor as the retired WebView wrapper.
         minSdk = 27
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

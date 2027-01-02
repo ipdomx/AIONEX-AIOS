@@ -12,13 +12,11 @@ misconfigurations:
     paths:
       - "web-dashboard/backend/Dockerfile"
     statement: "FR23-T1 privilege drop in entrypoint (su-exec aionex); not a root workload"
-  # Accepted risk, tracked in the pre-launch register: offline build-only image
-  # (Android APK/AAB builder) and the RunPod GPU worker images, which run as
+  # Accepted risk, tracked in the pre-launch register: the RunPod GPU worker images, which run as
   # root inside RunPod's isolated serverless sandbox. Hunyuan3D is quarantined
   # (FR-16D). Moving TripoSR/Hunyuan3D to a non-root user is a pre-launch item.
   - id: DS-0002
     paths:
-      - "deploy/mobile/android-builder/Dockerfile"
       - "infra/runpod/triposr/Dockerfile"
       - "infra/runpod/hunyuan3d/Dockerfile"
     statement: "FR23-T2 accepted until the RunPod non-root migration; see pre-launch register"
