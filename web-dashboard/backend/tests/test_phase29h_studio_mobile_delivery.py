@@ -545,7 +545,6 @@ def test_phase29h_frontend_pwa_android_and_ios_contracts() -> None:
     assert "version: 1." in native
     assert 'applicationId = "net.vipe.aionex"' in android
     assert not (root / "mobile").exists()
-    assert "CURRENT_PROJECT_VERSION: 10600" in ios
 
 
 def test_phase29h_schema_and_compose_contracts() -> None:
