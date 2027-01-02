@@ -218,6 +218,48 @@ def test_dubbing_request_requires_explicit_synthetic_voice_disclosure() -> None:
     assert accepted.synthetic_voice_disclosure_accepted is True
 
 
+def test_dubbing_segment_replacement_request_is_bounded_and_disclosed() -> None:
+    base = {"approved_additional_cost_usd": 0.05}
+    with pytest.raises(ValueError):
+        live_media.DubbingSegmentReplaceRequest(**base)
+    for bad in ({"speed": 1.3}, {"speed": 0.9}, {"replacement_text": ""}, {"replacement_text": "x" * 2_001}):
+        with pytest.raises(ValueError):
+            live_media.DubbingSegmentReplaceRequest(**base, **bad, synthetic_voice_disclosure_accepted=True)
+    with pytest.raises(ValueError):
+        live_media.DubbingSegmentReplaceRequest(approved_additional_cost_usd=0.2, synthetic_voice_disclosure_accepted=True)
+    accepted = live_media.DubbingSegmentReplaceRequest(
+        **base, replacement_text="Shorter line.", speed=1.2, synthetic_voice_disclosure_accepted=True
+    )
+    assert accepted.speed == 1.2 and accepted.replacement_text == "Shorter line."
+
+
+@pytest.mark.asyncio
+async def test_dubbing_failed_segments_and_replace_are_tenant_scoped() -> None:
+    org, _user, actor = await _actor("dubbing-segments")
+    try:
+        async with AsyncClient(transport=ASGITransport(app=_app(actor)), base_url="http://test") as client:
+            listed = await client.get("/api/v1/studio/live-media/dubbing/not-a-real-execution/failed-segments")
+            replaced = await client.post(
+                "/api/v1/studio/live-media/dubbing/not-a-real-execution/segments/segment-001/replace",
+                json={"approved_additional_cost_usd": 0.05, "synthetic_voice_disclosure_accepted": True},
+            )
+        assert listed.status_code == 404, listed.text
+        assert replaced.status_code == 404, replaced.text
+    finally:
+        await _cleanup(org.id)
+
+
+def test_live_media_ui_offers_failed_dubbing_segment_repair() -> None:
+    from pathlib import Path
+
+    frontend = Path(__file__).resolve().parents[2] / "frontend/src"
+    page = (frontend / "app/studio/live-media/page.tsx").read_text(encoding="utf-8")
+    api = (frontend / "lib/live-media-api.ts").read_text(encoding="utf-8")
+    assert "/failed-segments" in api and "/replace" in api
+    assert "DubbingSegmentRepair" in page
+    assert "approved_additional_cost_usd" in page
+
+
 def test_live_media_ui_exposes_fail_closed_synthetic_voice_disclosure() -> None:
     from pathlib import Path
 
