@@ -1,6 +1,6 @@
 # Mobile delivery assets
 
-- `android-builder/Dockerfile` pins the Linux Android SDK build environment.
+- The native app itself lives in `app/` (Flutter, one code base for Android and iOS). The old WebView wrappers in `mobile/` were removed in N-11.
 - `well-known/assetlinks.json` contains the actual Android release certificate fingerprint for package `net.vipe.aionex`.
 - `well-known/apple-app-site-association` is generated from the real Team ID (`5H3WDGA573`, the same Apple team as the owner's other apps) and is served by the P-11 static site. The `.example` stays as the template.
 

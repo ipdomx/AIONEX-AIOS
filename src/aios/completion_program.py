@@ -361,9 +361,10 @@ FEATURES: Final[tuple[CompletionFeature, ...]] = (
         (
             "docs/phase-29/PHASE_29H_PRODUCTION_STUDIO_MOBILE_DELIVERY_COMPLETION.md",
             "vip-frontend/public/sw.js",
-            "scripts/mobile/build_android.sh",
-            "scripts/mobile/build_phase29h_release.py",
-            "scripts/mobile/validate_ios_source.py",
+            "app/pubspec.yaml",
+            "app/android/app/build.gradle.kts",
+            "app/ios/Runner/Runner.entitlements",
+            ".github/workflows/native-app.yml",
             "web-dashboard/backend/app/api/v1/endpoints/mobile_delivery.py",
             "web-dashboard/frontend/src/app/owner/mobile-delivery/page.tsx",
             "web-dashboard/backend/tests/test_phase29h_studio_mobile_delivery.py",
