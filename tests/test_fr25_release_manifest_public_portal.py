@@ -49,8 +49,8 @@ def test_source_manifest_preserves_recovery_contract_and_counts_public_portal(mo
     assert manifest["components"]["publicPortal"] == portal["version"]
     assert manifest["components"]["publicPortal"] == "1.6.0"
     assert manifest["components"]["backend"]
-    assert manifest["components"]["android"]
-    assert manifest["components"]["ios"]
+    assert manifest["components"]["nativeApp"]
+    assert "android" not in manifest["components"]
     assert set(manifest["compose"]) == {"webDashboardSha256", "deploySha256"}
     assert all(len(digest) == 64 for digest in manifest["compose"].values())
 
@@ -67,8 +67,7 @@ def test_public_portal_version_missing_fails_closed(monkeypatch, tmp_path):
         "web-dashboard/frontend",
         "vip-frontend",
         "web-dashboard/backend/app/core",
-        "mobile/android/app",
-        "mobile/ios",
+        "app",
         "web-dashboard",
         "deploy/production",
     ):

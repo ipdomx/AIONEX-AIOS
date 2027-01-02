@@ -26,10 +26,13 @@ from app.db.models import (
     User,
 )
 from app.services.audio_dubbing_pipeline import (
+    DUBBING_SEGMENT_TIMING_ERROR,
     AudioDubbingPipelineError,
     create_audio_dubbing_pipeline,
     create_dubbing_final_pipeline,
     create_dubbing_speech_pipelines_from_private,
+    dubbing_fit_windows,
+    failed_dubbing_segments,
     finalize_dubbing_execution,
     load_private_translation,
     refresh_dubbing_speech_status,
@@ -683,7 +686,9 @@ async def test_completed_segment_speech_opens_timing_fit_final_graph_and_finishe
                 int(item.operation_metadata["target_duration_ms"])
                 for item in align_nodes
             )
-            assert targets == [2_000, 2_500]
+            # Fit windows: segment-001 may spill into the 500 ms gap before
+            # segment-002; the last segment gets a quarter of its own window.
+            assert targets == [2_500, 3_125]
             assert {
                 item.operation_metadata["timing_fit_mode"] for item in align_nodes
             } == {"pad-to-window"}
@@ -802,28 +807,222 @@ async def test_overlong_stock_speech_blocks_final_timing_fit_without_truncation(
                 node.media_type = "audio/wav"
             await session.commit()
         async with SessionLocal() as session:
+            # 3.0 s of speech exceeds segment-001's 2.5 s fit window, so the
+            # segment becomes a replaceable failure instead of jamming the mix.
             assert (
                 await refresh_dubbing_speech_status(
                     session,
                     execution_id=execution_id,
                     organization_id=scope.org_id,
                 )
-                == "speech_completed"
+                == "speech_failed"
             )
             await session.commit()
         async with SessionLocal() as session:
-            with pytest.raises(AudioDubbingPipelineError, match="timing window"):
+            row = await session.get(AudioDubbingExecution, execution_id)
+            assert row is not None
+            assert row.final_graph_id is None
+            assert row.status == "speech_failed"
+            entries = {item["segment_id"]: item for item in row.speech_pipelines}
+            assert entries["segment-001"]["status"] == "failed"
+            assert entries["segment-001"]["error_code"] == DUBBING_SEGMENT_TIMING_ERROR
+            assert entries["segment-001"]["provider_audio_duration_seconds"] == 3.0
+            assert entries["segment-002"]["status"] == "completed"
+            with pytest.raises(AudioDubbingPipelineError, match="not complete"):
                 await create_dubbing_final_pipeline(
                     session,
                     execution_id=execution_id,
                     organization_id=scope.org_id,
                 )
             await session.rollback()
+    finally:
+        await cleanup(scope)
+
+
+def test_fit_windows_spill_only_into_following_silence() -> None:
+    windows = dubbing_fit_windows(
+        [
+            ("a", 0, 2_000),  # 500 ms gap before b -> +500
+            ("b", 2_500, 5_000),  # 50 ms gap before c -> floor +100
+            ("c", 5_050, 9_050),  # long gap, capped at 25 % of 4 s -> +1000
+            ("d", 20_000, 30_000),  # last: 25 % of 10 s = 2.5 s, capped at 1.5 s
+            ("e", 19_000, 19_200),  # given out of order; 25 % of 200 ms < floor
+        ]
+    )
+    assert windows == {
+        "a": 2_500,
+        "b": 2_600,
+        "c": 5_000,
+        "d": 11_500,
+        "e": 300,
+    }
+
+
+async def _failed_first_segment(
+    scope: Scope, store: LocalMediaObjectStore, *, key: str
+) -> tuple[str, TranscriptDocument, dict[str, str], dict[str, object]]:
+    execution_id = await complete_translation(scope, store, key=key)
+    async with SessionLocal() as session:
+        row = await session.get(AudioDubbingExecution, execution_id)
+        assert row is not None
+        doc, translations = load_private_translation(
+            store=store,
+            storage_key=str(row.translation_storage_key),
+            checksum=str(row.translation_checksum),
+            size_bytes=int(row.translation_size_bytes or 0),
+        )
+        original = await create_dubbing_speech_pipelines_from_private(
+            session,
+            execution_id=execution_id,
+            organization_id=scope.org_id,
+            document=doc,
+            translations=translations,
+        )
+        await session.commit()
+    failed = dict(original[0])
+    async with SessionLocal() as session:
+        speech = await session.get(AudioSpeechExecution, failed["speech_execution_id"])
+        graph = await session.get(MediaAssetGraph, failed["speech_graph_id"])
+        assert speech is not None and graph is not None
+        speech.status = "failed"
+        speech.provider_state = "failed"
+        speech.error_code = "provider_audio_duration"
+        graph.status = "failed"
+        await session.commit()
+    async with SessionLocal() as session:
+        assert (
+            await refresh_dubbing_speech_status(
+                session, execution_id=execution_id, organization_id=scope.org_id
+            )
+            == "speech_failed"
+        )
+        await session.commit()
+    return execution_id, doc, translations, failed
+
+
+@pytest.mark.asyncio
+async def test_failed_segment_listing_and_shorter_line_replacement(
+    tmp_path: Path,
+) -> None:
+    store = LocalMediaObjectStore(tmp_path / "objects")
+    scope = await seed_scope("shorter-line", store)
+    try:
+        execution_id, doc, translations, failed = await _failed_first_segment(
+            scope, store, key="phase36g-dubbing-shorter-line"
+        )
         async with SessionLocal() as session:
             row = await session.get(AudioDubbingExecution, execution_id)
             assert row is not None
-            assert row.final_graph_id is None
-            assert row.status == "speech_completed"
+            listed = failed_dubbing_segments(row, translations)
+            assert [item["segment_id"] for item in listed] == ["segment-001"]
+            assert listed[0]["translated_text"] == TRANSLATIONS["segment-001"]
+            assert listed[0]["error_code"] == "provider_audio_duration"
+            assert listed[0]["fit_window_ms"] == 2_500
+            assert listed[0]["replacements_remaining"] == 3
+            assert listed[0]["replacement_max_cost_usd"] == pytest.approx(0.02)
+            # The other segment's line is never listed.
+            assert TRANSLATIONS["segment-002"] not in repr(listed)
+        async with SessionLocal() as session:
+            replacement = await replace_failed_dubbing_segment(
+                session,
+                execution_id=execution_id,
+                organization_id=scope.org_id,
+                segment_id="segment-001",
+                document=doc,
+                translations=translations,
+                replacement_text="  Audio   uno. ",
+                speed=1.15,
+                approved_additional_cost_usd=0.02,
+                requested_by_id=scope.user_id,
+            )
+            await session.commit()
+        assert replacement["replacement_generation"] == 1
+        assert replacement["text_source"] == "user"
+        assert replacement["speed"] == pytest.approx(1.15)
+        assert replacement["status"] == "queued"
+        async with SessionLocal() as session:
+            speech = await session.get(
+                AudioSpeechExecution, replacement["speech_execution_id"]
+            )
+            assert speech is not None
+            assert speech.speed == pytest.approx(1.15)
+            assert speech.status == "queued" and speech.attempts == 0
+            row = await session.get(AudioDubbingExecution, execution_id)
+            assert row is not None and row.status == "speech_running"
+            history = row.replacement_history[-1]
+            assert history["text_source"] == "user"
+            assert history["approved_additional_cost_usd"] == pytest.approx(0.02)
+            assert history["replaced_error_code"] == "provider_audio_duration"
+            assert history["requested_by_id"] == scope.user_id
+            # The user's raw line is kept only as a digest.
+            assert "Audio uno." not in repr(row.replacement_history)
+            assert "Audio uno." not in repr(row.speech_pipelines)
+            public = await audio_dubbing_execution_snapshot(
+                session, execution_id=execution_id, organization_id=scope.org_id
+            )
+            assert "Audio uno." not in repr(public)
+            assert {item["fit_window_ms"] for item in public["speech_pipelines"]} == {
+                2_500,
+                3_125,
+            }
+    finally:
+        await cleanup(scope)
+
+
+@pytest.mark.asyncio
+async def test_segment_replacement_guards_speed_cost_text_and_generation_limit(
+    tmp_path: Path,
+) -> None:
+    store = LocalMediaObjectStore(tmp_path / "objects")
+    scope = await seed_scope("replacement-guards", store)
+    try:
+        execution_id, doc, translations, _failed = await _failed_first_segment(
+            scope, store, key="phase36g-dubbing-replacement-guards"
+        )
+        common = dict(
+            execution_id=execution_id,
+            organization_id=scope.org_id,
+            segment_id="segment-001",
+            document=doc,
+            translations=translations,
+        )
+        async with SessionLocal() as session:
+            with pytest.raises(AudioDubbingPipelineError, match="speed"):
+                await replace_failed_dubbing_segment(session, **common, speed=1.5)
+            with pytest.raises(AudioDubbingPipelineError, match="speed"):
+                await replace_failed_dubbing_segment(session, **common, speed=0.9)
+            with pytest.raises(AudioDubbingPipelineError, match="text"):
+                await replace_failed_dubbing_segment(
+                    session, **common, replacement_text="   "
+                )
+            with pytest.raises(AudioDubbingPipelineError, match="cost approval"):
+                await replace_failed_dubbing_segment(
+                    session, **common, approved_additional_cost_usd=0.01
+                )
+            with pytest.raises(AudioDubbingPipelineError, match="not failed"):
+                await replace_failed_dubbing_segment(
+                    session, **{**common, "segment_id": "segment-002"}
+                )
+            await session.rollback()
+        async with SessionLocal() as session:
+            row = await session.get(AudioDubbingExecution, execution_id)
+            assert row is not None
+            entries = [dict(item) for item in row.speech_pipelines]
+            entries[0]["replacement_generation"] = 3
+            row.speech_pipelines = entries
+            await session.commit()
+        async with SessionLocal() as session:
+            with pytest.raises(AudioDubbingPipelineError, match="limit"):
+                await replace_failed_dubbing_segment(session, **common)
+            await session.rollback()
+        async with SessionLocal() as session:
+            row = await session.get(AudioDubbingExecution, execution_id)
+            assert row is not None
+            assert row.status == "speech_failed"
+            assert not row.replacement_history
+            assert failed_dubbing_segments(row, translations)[0][
+                "replacements_remaining"
+            ] == 0
     finally:
         await cleanup(scope)
 
