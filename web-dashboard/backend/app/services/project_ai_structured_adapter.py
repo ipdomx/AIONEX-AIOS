@@ -11,6 +11,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from app.db.models import AIAgent, AIProvider
+from app.services import aionex_ai_plan_signal
 from app.services.ai_runtime_service import (
     _execute_provider,
     _openai_text,
@@ -39,7 +40,7 @@ async def execute_structured_project_coder(
     schema = project_coder_schema
     if (
         type(tokens) is not int
-        or not 256 <= tokens <= 4096
+        or not 256 <= tokens <= 8192
         or not isinstance(schema, dict)
         or schema.get("type") != "object"
         or schema.get("additionalProperties") is not False
@@ -70,17 +71,24 @@ async def execute_structured_project_coder(
             "options": {
                 "temperature": 0.0,
                 "num_predict": tokens,
-                "num_ctx": 4096 if tokens <= 640 else 8192,
+                # Web codegen (C1) answers with whole files and repair rounds
+                # carry the previous files, so it needs the larger window.
+                "num_ctx": 4096 if tokens <= 640 else (8192 if tokens <= 4096 else 16384),
                 "num_thread": 6,
             },
             "keep_alive": "2m",
         }
+        raw_body, plan_headers = aionex_ai_plan_signal.signed_request(
+            provider.type, agent.model, request
+        )
+        signed: dict[str, Any] = {"raw_body": raw_body} if raw_body is not None else {}
         payload, latency = await _request_json(
             "POST",
             f"{base}/api/chat",
-            headers={"Content-Type": "application/json"},
+            headers={"Content-Type": "application/json", **plan_headers},
             json_body=request,
-            timeout=90 if tokens <= 640 else 120,
+            timeout=90 if tokens <= 640 else (120 if tokens <= 4096 else 300),
+            **signed,
         )
         text = str((payload.get("message") or {}).get("content") or "").strip()
         usage = {
@@ -118,7 +126,7 @@ async def execute_structured_project_coder(
                 "Accept": "application/json",
             },
             json_body=request,
-            timeout=60,
+            timeout=60 if tokens <= 4096 else 180,
         )
         text = _openai_text(payload)
         usage = dict(payload.get("usage") or {})
@@ -178,12 +186,17 @@ async def execute_bounded_project_ollama_role(
         },
         "keep_alive": "2m",
     }
+    raw_body, plan_headers = aionex_ai_plan_signal.signed_request(
+        provider.type, agent.model, request
+    )
+    signed: dict[str, Any] = {"raw_body": raw_body} if raw_body is not None else {}
     payload, latency = await _request_json(
         "POST",
         f"{base}/api/chat",
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", **plan_headers},
         json_body=request,
         timeout=65,
+        **signed,
     )
     response_text = str((payload.get("message") or {}).get("content") or "").strip()
     if not response_text or len(response_text) > 12000:

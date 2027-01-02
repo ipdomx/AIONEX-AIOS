@@ -1,0 +1,6 @@
+{
+  "name": "aionex-aios",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Only for the Expo (EAS) iOS cloud build of the Flutter app; see tool/eas/ios-production.yml."
+}

@@ -1,0 +1,12 @@
+// Deliberately unsafe browser code (test fixture, stored as .txt so repository
+// scanners do not treat it as shipped code). Every block must be flagged.
+const query = location.hash.slice(1);
+document.getElementById("out").innerHTML = query;            // dom-xss-sink
+document.getElementById("out").outerHTML = "<b>" + query;    // dom-xss-sink
+document.body.insertAdjacentHTML("beforeend", query);        // dom-xss-sink
+document.write(query);                                       // dom-xss-sink
+eval(query);                                                 // dynamic-code
+const fn = new Function("a", query);                         // dynamic-code
+setTimeout("alert(" + query + ")", 10);                      // dynamic-code
+window.parent.postMessage({ token: query }, "*");            // postmessage-wildcard
+fetch("http://api.example.com/orders");                      // insecure-http-request

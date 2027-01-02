@@ -482,6 +482,13 @@ class Settings(BaseSettings):
         validation_alias="PROJECT_EXECUTION_WORKER_STALE_SECONDS",
     )
 
+    # Shared HMAC secret for the signed X-AIONEX-Plan priority headers sent to
+    # the AIONEX AI gateway. Unset or unreadable: no headers (behaviour as before).
+    AIONEX_AI_PLAN_SECRET_FILE: str = Field(
+        default="",
+        max_length=1024,
+        validation_alias="AIONEX_AI_PLAN_SECRET_FILE",
+    )
     THREE_D_RUNPOD_SECRET_FILE: str = Field(
         default="/run/secrets/aionex/runpod-gpu.env",
         validation_alias="THREE_D_RUNPOD_SECRET_FILE",
@@ -516,6 +523,63 @@ class Settings(BaseSettings):
         ge=1024 * 1024,
         le=500 * 1024 * 1024,
         validation_alias="THREE_D_MAX_OUTPUT_BYTES",
+    )
+
+    # Headless Blender conversions/previews (FR-16 / roadmap 2.4). Blender runs
+    # only in the network-less three-d-converter sidecar; the worker reaches it
+    # through this spool. Without a fresh, pinned sidecar heartbeat no extra
+    # export format is produced or offered.
+    THREE_D_BLENDER_ENABLED: bool = Field(
+        default=True, validation_alias="THREE_D_BLENDER_ENABLED"
+    )
+    THREE_D_CONVERSION_SPOOL: str = Field(
+        default="/var/lib/aionex/three-d-conversion",
+        max_length=1024,
+        validation_alias="THREE_D_CONVERSION_SPOOL",
+    )
+    THREE_D_CONVERTER_STATUS_MAX_AGE_SECONDS: int = Field(
+        default=60, ge=15, le=600, validation_alias="THREE_D_CONVERTER_STATUS_MAX_AGE_SECONDS"
+    )
+    THREE_D_BLENDER_REQUIRED_SERIES: str = Field(
+        default="5.2",
+        pattern=r"^\d+\.\d+$",
+        validation_alias="THREE_D_BLENDER_REQUIRED_SERIES",
+    )
+    THREE_D_CONVERSION_TIMEOUT_SECONDS: int = Field(
+        default=120, ge=10, le=900, validation_alias="THREE_D_CONVERSION_TIMEOUT_SECONDS"
+    )
+    THREE_D_CONVERSION_MAX_INPUT_BYTES: int = Field(
+        default=100 * 1024 * 1024,
+        ge=1024 * 1024,
+        le=500 * 1024 * 1024,
+        validation_alias="THREE_D_CONVERSION_MAX_INPUT_BYTES",
+    )
+    THREE_D_CONVERSION_MAX_OUTPUT_BYTES: int = Field(
+        default=200 * 1024 * 1024,
+        ge=1024 * 1024,
+        le=1024 * 1024 * 1024,
+        validation_alias="THREE_D_CONVERSION_MAX_OUTPUT_BYTES",
+    )
+    THREE_D_CONVERSION_MAX_MESHES: int = Field(
+        default=1024, ge=1, le=100_000, validation_alias="THREE_D_CONVERSION_MAX_MESHES"
+    )
+    THREE_D_CONVERSION_MAX_ACCESSOR_ELEMENTS: int = Field(
+        default=50_000_000,
+        ge=1000,
+        le=500_000_000,
+        validation_alias="THREE_D_CONVERSION_MAX_ACCESSOR_ELEMENTS",
+    )
+    THREE_D_CONVERSION_MAX_TEXTURE_EDGE: int = Field(
+        default=8192, ge=256, le=16384, validation_alias="THREE_D_CONVERSION_MAX_TEXTURE_EDGE"
+    )
+    THREE_D_CONVERSION_MAX_TEXTURE_PIXELS: int = Field(
+        default=128 * 1024 * 1024,
+        ge=1024 * 1024,
+        le=1024 * 1024 * 1024,
+        validation_alias="THREE_D_CONVERSION_MAX_TEXTURE_PIXELS",
+    )
+    THREE_D_THUMBNAIL_SIZE: int = Field(
+        default=512, ge=64, le=2048, validation_alias="THREE_D_THUMBNAIL_SIZE"
     )
 
     STUDIO_ASSET_ROOT: str = Field(
@@ -899,6 +963,17 @@ class Settings(BaseSettings):
     IDENTITY_MEDIA_LIVE_ENABLED: bool = Field(
         default=False, validation_alias="IDENTITY_MEDIA_LIVE_ENABLED"
     )
+    # Owner flag: let normal users submit operations whose runtime exists but
+    # whose Phase 36 acceptance is still pending (voice_transform, face_swap).
+    # Off by default; the Super Owner can always run acceptance executions.
+    # Owner decision 2026-11-27: at most this many identity-media executions per organization
+    # in any rolling 24 hours (each one is already capped at 25 USD).
+    IDENTITY_MEDIA_DAILY_EXECUTIONS_PER_ORG: int = Field(
+        default=5, ge=0, le=500, validation_alias="IDENTITY_MEDIA_DAILY_EXECUTIONS_PER_ORG"
+    )
+    IDENTITY_MEDIA_UNACCEPTED_OPERATIONS_PUBLIC: bool = Field(
+        default=False, validation_alias="IDENTITY_MEDIA_UNACCEPTED_OPERATIONS_PUBLIC"
+    )
     IDENTITY_MEDIA_WORKER_ID: str = Field(
         default="", validation_alias="IDENTITY_MEDIA_WORKER_ID"
     )
@@ -980,6 +1055,13 @@ class Settings(BaseSettings):
     ALGORITHM: str = Field(default="HS256", validation_alias="ALGORITHM")
     MFA_ENABLED: bool = Field(default=True, validation_alias="MFA_ENABLED")
     PASSWORD_MIN_LENGTH: int = Field(default=12, validation_alias="PASSWORD_MIN_LENGTH")
+    # Argon2id (64 MiB, t=3) is CPU and memory heavy. Hashes run on a small
+    # dedicated thread pool per API process so a login burst never blocks the
+    # asyncio event loop (gate 6.1 capacity finding). The bound also caps the
+    # transient Argon2 memory at threads x 64 MiB per process.
+    PASSWORD_HASH_THREADS: int = Field(
+        default=2, ge=1, le=16, validation_alias="PASSWORD_HASH_THREADS"
+    )
     PASSWORD_RESET_EXPIRE_MINUTES: int = Field(
         default=30, ge=5, le=1440, validation_alias="PASSWORD_RESET_EXPIRE_MINUTES"
     )
@@ -1093,6 +1175,21 @@ class Settings(BaseSettings):
     )
     STRIPE_API_BASE: str = Field(
         default="https://api.stripe.com", validation_alias="STRIPE_API_BASE"
+    )
+    # P5.3: portal return URLs are built per locale as
+    # ``<base>/<locale>/billing?checkout=...`` for Stripe Checkout and the
+    # Stripe customer portal.
+    PAYMENTS_PORTAL_BASE_URL: str = Field(
+        default="https://ai.vip-e.net", validation_alias="PAYMENTS_PORTAL_BASE_URL"
+    )
+    # Stripe Tax (automatic_tax). When off, a local exclusive tax rate must be
+    # mapped to a Stripe tax rate in STRIPE_TAX_RATES ("LOCALCODE=txr_...,...").
+    STRIPE_AUTOMATIC_TAX: bool = Field(
+        default=False, validation_alias="STRIPE_AUTOMATIC_TAX"
+    )
+    STRIPE_TAX_RATES: str = Field(default="", validation_alias="STRIPE_TAX_RATES")
+    STRIPE_PORTAL_CONFIGURATION_ID: Optional[str] = Field(
+        default=None, validation_alias="STRIPE_PORTAL_CONFIGURATION_ID"
     )
     PAYPAL_CLIENT_ID: Optional[str] = Field(
         default=None, validation_alias="PAYPAL_CLIENT_ID"
@@ -1210,11 +1307,137 @@ class Settings(BaseSettings):
         default=["https://vip-e.net", "https://www.vip-e.net"],
         validation_alias="PASSKEY_ALLOWED_ORIGINS",
     )
+    # The native Android app signs WebAuthn with an ``android:apk-key-hash:`` origin
+    # built from its signing certificate (the same key as assetlinks.json).
+    PASSKEY_ANDROID_CERT_SHA256: List[str] = Field(
+        default=[
+            "E5:F9:0E:46:83:83:11:25:AC:D2:75:9B:14:77:84:0E:47:82:2D:0B:3C:99:8A:23:57:32:B4:69:43:5E:DA:74"
+        ],
+        validation_alias="PASSKEY_ANDROID_CERT_SHA256",
+    )
     PASSKEY_CHALLENGE_TTL_SECONDS: int = Field(
         default=300,
         ge=60,
         le=600,
         validation_alias="PASSKEY_CHALLENGE_TTL_SECONDS",
+    )
+
+    # P3 social connectors. The Meta app id and secret come from the
+    # environment or from private one-line secret files (the *_FILE path wins).
+    # They are read lazily by the Meta connector, so a missing or unreadable
+    # value makes the provider report ``not_configured`` instead of failing
+    # application startup.
+    META_APP_ID: str = Field(default="", validation_alias="META_APP_ID")
+    META_APP_ID_FILE: str = Field(default="", validation_alias="META_APP_ID_FILE")
+    META_APP_SECRET: str = Field(default="", validation_alias="META_APP_SECRET")
+    META_APP_SECRET_FILE: str = Field(
+        default="", validation_alias="META_APP_SECRET_FILE"
+    )
+    META_GRAPH_API_VERSION: str = Field(
+        default="v26.0", validation_alias="META_GRAPH_API_VERSION"
+    )
+    META_OAUTH_REDIRECT_URI: str = Field(
+        default="https://api.vip-e.net/api/v1/social/oauth/meta/callback",
+        validation_alias="META_OAUTH_REDIRECT_URI",
+    )
+    META_OAUTH_SCOPES: str = Field(
+        default=(
+            "pages_show_list,pages_read_engagement,pages_manage_posts,"
+            "pages_messaging,pages_read_user_content,pages_manage_engagement,"
+            "pages_manage_metadata,instagram_basic,instagram_content_publish,"
+            "instagram_manage_messages,instagram_manage_comments,business_management"
+        ),
+        validation_alias="META_OAUTH_SCOPES",
+    )
+    META_OAUTH_USE_PKCE: bool = Field(default=True, validation_alias="META_OAUTH_USE_PKCE")
+    SOCIAL_PORTAL_URL: str = Field(
+        default="https://ai.vip-e.net", validation_alias="SOCIAL_PORTAL_URL"
+    )
+    SOCIAL_OAUTH_STATE_TTL_SECONDS: int = Field(
+        default=600,
+        ge=120,
+        le=1800,
+        validation_alias="SOCIAL_OAUTH_STATE_TTL_SECONDS",
+    )
+    # P3 publishing (roadmap 3.3-3.5). Instagram fetches media from a public
+    # URL: local media is exposed through a short-lived HMAC bridge under this
+    # public API origin; S3-compatible media uses presigned URLs instead.
+    SOCIAL_MEDIA_PUBLIC_BASE_URL: str = Field(
+        default="https://api.vip-e.net", validation_alias="SOCIAL_MEDIA_PUBLIC_BASE_URL"
+    )
+    SOCIAL_MEDIA_URL_TTL_SECONDS: int = Field(
+        default=3600, ge=300, le=21600, validation_alias="SOCIAL_MEDIA_URL_TTL_SECONDS"
+    )
+    SOCIAL_PUBLISH_WORKER_POLL_SECONDS: int = Field(
+        default=10, ge=1, le=300, validation_alias="SOCIAL_PUBLISH_WORKER_POLL_SECONDS"
+    )
+    SOCIAL_PUBLISH_LEASE_SECONDS: int = Field(
+        default=900, ge=120, le=3600, validation_alias="SOCIAL_PUBLISH_LEASE_SECONDS"
+    )
+    SOCIAL_PUBLISH_WORKER_HEALTH_FILE: str = Field(
+        default="/tmp/aionex-social-publish-worker.json",
+        validation_alias="SOCIAL_PUBLISH_WORKER_HEALTH_FILE",
+    )
+    SOCIAL_IG_CONTAINER_POLL_SECONDS: int = Field(
+        default=5, ge=1, le=60, validation_alias="SOCIAL_IG_CONTAINER_POLL_SECONDS"
+    )
+    SOCIAL_IG_CONTAINER_MAX_WAIT_SECONDS: int = Field(
+        default=600, ge=30, le=1800, validation_alias="SOCIAL_IG_CONTAINER_MAX_WAIT_SECONDS"
+    )
+    # P4 Meta Ads for users (roadmap 4.1-4.5). The ads scopes are requested as
+    # an incremental permission on the Meta connector, on top of the social
+    # scopes; the set is configurable.
+    META_ADS_OAUTH_SCOPES: str = Field(
+        default="ads_read,ads_management,business_management",
+        validation_alias="META_ADS_OAUTH_SCOPES",
+    )
+    ADS_INSIGHTS_WORKER_ENABLED: bool = Field(
+        default=True, validation_alias="ADS_INSIGHTS_WORKER_ENABLED"
+    )
+    ADS_INSIGHTS_TICK_SECONDS: int = Field(
+        default=60, ge=10, le=3600, validation_alias="ADS_INSIGHTS_TICK_SECONDS"
+    )
+    ADS_INSIGHTS_SYNC_INTERVAL_SECONDS: int = Field(
+        default=3600, ge=300, le=86400, validation_alias="ADS_INSIGHTS_SYNC_INTERVAL_SECONDS"
+    )
+    ADS_INSIGHTS_ACTIVE_SYNC_INTERVAL_SECONDS: int = Field(
+        default=900, ge=300, le=86400, validation_alias="ADS_INSIGHTS_ACTIVE_SYNC_INTERVAL_SECONDS"
+    )
+    ADS_INSIGHTS_INITIAL_BACKFILL_DAYS: int = Field(
+        default=30, ge=1, le=365, validation_alias="ADS_INSIGHTS_INITIAL_BACKFILL_DAYS"
+    )
+    ADS_INSIGHTS_LOOKBACK_DAYS: int = Field(
+        default=3, ge=0, le=28, validation_alias="ADS_INSIGHTS_LOOKBACK_DAYS"
+    )
+    ADS_INSIGHTS_ASYNC_MIN_DAYS: int = Field(
+        default=14, ge=1, le=365, validation_alias="ADS_INSIGHTS_ASYNC_MIN_DAYS"
+    )
+    ADS_INSIGHTS_BREAKDOWNS: str = Field(
+        default="age,gender,platform_position,country",
+        validation_alias="ADS_INSIGHTS_BREAKDOWNS",
+    )
+    ADS_INSIGHTS_THROTTLE_PCT: int = Field(
+        default=75, ge=10, le=100, validation_alias="ADS_INSIGHTS_THROTTLE_PCT"
+    )
+    ADS_INSIGHTS_LEASE_SECONDS: int = Field(
+        default=900, ge=120, le=3600, validation_alias="ADS_INSIGHTS_LEASE_SECONDS"
+    )
+    # P3 unified inbox (roadmap 3.6). Meta webhook subscriptions are verified
+    # with this token (the *_FILE path wins, like META_APP_SECRET_FILE); a
+    # missing token makes the verify challenge fail closed. Event payloads are
+    # authenticated with X-Hub-Signature-256 over the raw body and the app
+    # secret. The publish worker also runs a periodic poll fallback.
+    META_WEBHOOK_VERIFY_TOKEN: str = Field(
+        default="", validation_alias="META_WEBHOOK_VERIFY_TOKEN"
+    )
+    META_WEBHOOK_VERIFY_TOKEN_FILE: str = Field(
+        default="", validation_alias="META_WEBHOOK_VERIFY_TOKEN_FILE"
+    )
+    SOCIAL_INBOX_POLL_ENABLED: bool = Field(
+        default=True, validation_alias="SOCIAL_INBOX_POLL_ENABLED"
+    )
+    SOCIAL_INBOX_POLL_SECONDS: int = Field(
+        default=900, ge=60, le=86400, validation_alias="SOCIAL_INBOX_POLL_SECONDS"
     )
 
     @model_validator(mode="after")
@@ -1357,6 +1580,16 @@ class Settings(BaseSettings):
         if not normalized_origins:
             raise ValueError("PASSKEY_ALLOWED_ORIGINS cannot be empty")
         self.PASSKEY_ALLOWED_ORIGINS = normalized_origins
+        android_hashes: list[str] = []
+        for raw_hash in self.PASSKEY_ANDROID_CERT_SHA256:
+            hex_digest = str(raw_hash).replace(":", "").strip().upper()
+            if len(hex_digest) != 64 or any(ch not in "0123456789ABCDEF" for ch in hex_digest):
+                raise ValueError(
+                    "PASSKEY_ANDROID_CERT_SHA256 must contain SHA-256 certificate fingerprints"
+                )
+            if hex_digest not in android_hashes:
+                android_hashes.append(hex_digest)
+        self.PASSKEY_ANDROID_CERT_SHA256 = android_hashes
         return self
 
     @field_validator("PORTAL_PUBLIC_API_ORIGIN")

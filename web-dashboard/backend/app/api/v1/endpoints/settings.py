@@ -8,10 +8,11 @@ import re
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-from app.core.auth import UserRecord, current_user, pwd_context
+from app.core.auth import UserRecord, current_user, hash_password, verify_password
 from app.core.config import settings
 from app.db.base import get_db
 from app.db.models import OwnerControlRecord, PasskeyCredential, RefreshSession, User, uuid_str
+from app.services import account_deletion
 from app.services.account_security import mfa_status
 from app.services.free_tier import (
     FREE_USER_ROLE_NAME,
@@ -227,14 +228,14 @@ async def change_password(
     user = await session.get(User, actor.id)
     if user is None or user.deleted_at is not None:
         raise HTTPException(status_code=404, detail="User not found")
-    if not pwd_context.verify(data.current_password, user.password_hash):
+    if not await verify_password(data.current_password, user.password_hash):
         raise HTTPException(status_code=400, detail="Current password is incorrect")
-    if pwd_context.verify(data.new_password, user.password_hash):
+    if await verify_password(data.new_password, user.password_hash):
         raise HTTPException(
             status_code=409,
             detail="New password must differ from the current password",
         )
-    user.password_hash = pwd_context.hash(data.new_password)
+    user.password_hash = await hash_password(data.new_password)
     user.auth_version += 1
     sessions = (
         await session.scalars(
@@ -325,3 +326,21 @@ async def revoke_sessions(
         item.revoked_at = now
     await session.commit()
     return {"revoked": len(sessions)}
+
+
+class AccountDeletion(BaseModel):
+    current_password: str = Field(min_length=1, max_length=256)
+    mfa_code: str | None = Field(default=None, max_length=32)
+    confirm: Literal["DELETE"]
+
+
+@router.post("/account/delete")
+async def delete_account(
+    data: AccountDeletion,
+    actor: UserRecord = Depends(current_user),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Delete the signed-in account (required in-app by the App Store and Google Play)."""
+    return await account_deletion.delete_own_account(
+        session, actor, password=data.current_password, mfa_code=data.mfa_code
+    )

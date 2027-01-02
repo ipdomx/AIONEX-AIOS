@@ -31,6 +31,15 @@ from .providers import (
 )
 from .providers.adapters import OpenAIProvider
 from .project_archetypes import infer_application_type, render_realtime_communications
+from .project_identity import (
+    apply_identity,
+    brand_css,
+    localize_files,
+    logo_data_uri,
+    logo_svg,
+    readme_section,
+    requirements_coverage,
+)
 from .universal_project_builder import augment_universal_project
 
 
@@ -201,6 +210,7 @@ class ControlledProjectBuilder:
                     "implementation response exceeded the remaining budget"
                 )
             spec = self._validate_spec(response.text, objective=selected_objective)
+            spec = apply_identity(selected_project, selected_objective, spec)
 
             stage("implementation_generation", 68)
             source = staging / "source"
@@ -253,6 +263,9 @@ class ControlledProjectBuilder:
                 "project_profile": project_profile,
                 "files": hashes,
                 "specification": spec,
+                "requirements_coverage": requirements_coverage(
+                    selected_project, selected_objective, spec
+                ),
                 "planning": planning_summary,
                 "tests": test_report,
                 "requests_count": 1,
@@ -821,12 +834,30 @@ class ControlledProjectBuilder:
         spec: Mapping[str, Any],
         planning: Mapping[str, Any],
     ) -> dict[str, str]:
+        # The user's own name, colours, language and logo win over the model's
+        # choices (project_identity); what could not be honoured is stated.
+        spec = apply_identity(project, objective, spec)
+        coverage = requirements_coverage(project, objective, spec)
+        brand = spec["brand"]
         if spec.get("application_type") == "realtime_communications":
-            return render_realtime_communications(project, objective, spec, planning)
-        base = cls._render_generic_files(project, objective, spec, planning)
-        if spec.get("application_type") == "universal_application":
-            return augment_universal_project(base, project, objective, spec, planning)
-        return base
+            files = render_realtime_communications(project, objective, spec, planning)
+            files["logo.svg"] = logo_svg(str(spec["title"]), brand)
+        else:
+            files = cls._render_generic_files(project, objective, spec, planning)
+            files["styles.css"] = files["styles.css"].rstrip("\n") + brand_css(brand)
+            files["index.html"] = files["index.html"].replace(
+                '<header class="topbar">\n    <strong>',
+                '<header class="topbar">\n    <strong><img class="brand-logo" alt="" src="'
+                + logo_data_uri(str(spec["title"]), brand)
+                + '" />',
+                1,
+            )
+            if spec.get("application_type") == "universal_application":
+                files = augment_universal_project(files, project, objective, spec, planning)
+        files = localize_files(files, coverage["language"])
+        if "README.md" in files:
+            files["README.md"] = files["README.md"].rstrip("\n") + "\n" + readme_section(coverage)
+        return files
 
     @classmethod
     def _render_generic_files(

@@ -1,0 +1,15 @@
+{
+  "name": "aionex-hunyuan-gltf-tools",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "dependencies": {
+    "@gltf-transform/cli": "4.5.1",
+    "sharp": "0.35.6"
+  },
+  "overrides": {
+    "sharp": "0.35.6"
+  }
+}

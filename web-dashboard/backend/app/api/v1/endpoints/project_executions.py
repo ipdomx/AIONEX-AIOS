@@ -27,6 +27,11 @@ from app.services import communications
 from app.services.free_tier import consume_assistant_response, consume_user_message
 from app.services.conversation_governance import charge_project_request
 from app.services.lifecycle_alerts import owner_alert_channels
+from app.services.project_preview import (
+    issue_preview_token,
+    preview_file,
+    preview_source_root,
+)
 from app.services.project_ai_access_policy import (
     ProjectAIAccessPolicyError,
     resolve_project_ai_access,
@@ -905,6 +910,32 @@ async def download_project_execution(
             "X-AIONEX-SHA256": archive_sha256,
         },
     )
+
+
+@router.post("/{project_id}/executions/{execution_id}/preview")
+async def preview_project_execution(
+    project_id: str,
+    execution_id: str,
+    actor: UserRecord = Depends(require_permissions("projects:read")),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, str]:
+    """A 30-minute signed link to the generated interface, sandboxed (project_preview)."""
+    record = await session.scalar(
+        select(ProjectExecution).where(
+            ProjectExecution.id == execution_id,
+            ProjectExecution.project_id == project_id,
+            ProjectExecution.organization_id == actor.organization_id,
+            ProjectExecution.status == "completed",
+        )
+    )
+    source = preview_source_root(record.evidence_path if record is not None else None)
+    if source is None or preview_file(source, "index.html") is None:
+        raise HTTPException(status_code=404, detail="This delivery has no interface to preview")
+    token, expires = issue_preview_token(execution_id, secret=settings.SECRET_KEY)
+    return {
+        "path": f"/project-previews/{token}/index.html",
+        "expires_at": datetime.fromtimestamp(expires, UTC).isoformat(),
+    }
 
 
 @router.post("/{project_id}/executions/{execution_id}/transition")

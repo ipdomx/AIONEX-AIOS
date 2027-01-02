@@ -2,6 +2,7 @@
 
 import {
   BadgeCheck,
+  BarChart3,
   BrainCircuit,
   CircleDollarSign,
   LoaderCircle,
@@ -10,6 +11,8 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
+  Plus,
+  Wallet,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
@@ -19,17 +22,27 @@ import { Button } from "@/components/ui/button";
 import { StatusMessage } from "@/components/ui/status-message";
 import { useAuth } from "@/hooks/use-auth";
 import {
+  getAdsAccess,
   getPaidCampaignReadiness,
+  listAdAccountLinks,
   listPaidCampaigns,
   prepareAndSimulatePaidCampaign,
 } from "@/lib/api";
 import type {
+  AdAccountLink,
+  AdsAccess,
   PaidCampaign,
   PaidCampaignAdAccount,
   PaidCampaignBudgetAssessment,
   PaidCampaignPreparationResult,
   PaidCampaignReadiness,
 } from "@/types";
+
+import { AdsAccountsPanel } from "./ads-accounts-panel";
+import { AdsCampaignBuilder } from "./ads-campaign-builder";
+import { AdsDashboardPanel } from "./ads-dashboard";
+
+type CampaignTab = "dashboard" | "accounts" | "create" | "planning";
 
 function errorText(cause: unknown, fallback: string): string {
   return cause instanceof Error && cause.message ? cause.message : fallback;
@@ -71,6 +84,7 @@ function deliveryProgress(stage: PaidCampaign["delivery_stage"]): number {
 
 export function CampaignsClient() {
   const t = useTranslations("campaigns");
+  const tAds = useTranslations("ads");
   const locale = useLocale();
   const router = useRouter();
   const { isAuthenticated, isLoading } = useAuth();
@@ -81,6 +95,11 @@ export function CampaignsClient() {
   const [result, setResult] = useState<PaidCampaignPreparationResult | null>(null);
   const [readiness, setReadiness] = useState<PaidCampaignReadiness | null>(null);
   const [linkedAccountId, setLinkedAccountId] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const [adsAccess, setAdsAccess] = useState<AdsAccess | null>(null);
+  const [adsLinks, setAdsLinks] = useState<AdAccountLink[]>([]);
+  const [tab, setTab] = useState<CampaignTab | null>(null);
+  const [connectNotice, setConnectNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
   const [name, setName] = useState("");
   const [objective, setObjective] = useState("traffic");
@@ -98,31 +117,66 @@ export function CampaignsClient() {
     if (!isLoading && !isAuthenticated) router.replace(`/${locale}/login`);
   }, [isAuthenticated, isLoading, locale, router]);
 
+  const loadAdsLinks = useCallback(async () => {
+    setAdsLinks((await listAdAccountLinks()).items);
+  }, []);
+
   const load = useCallback(async () => {
     if (!isAuthenticated) return;
     setLoading(true);
     setError("");
     try {
-      const access = await getPaidCampaignReadiness();
+      // GS-12 owner-reviewed planning and P4 Meta Ads management are gated
+      // independently; the page opens when either is available.
+      const access = await getPaidCampaignReadiness().catch(() => null);
+      const ads =
+        access === null || access.ads_management_visible
+          ? await getAdsAccess().catch(() => null)
+          : null;
       setReadiness(access);
-      if (!access.campaigns_visible) {
+      setAdsAccess(ads);
+      if (!access && !ads) {
+        setError(t("loadError"));
+        return;
+      }
+      if (!access?.campaigns_visible && !ads?.allowed) {
         setCampaigns([]);
         setResult(null);
         router.replace(`/${locale}/dashboard`);
         return;
       }
-      setLinkedAccountId((current) =>
-        access.linked_ad_accounts.some((item) => item.id === current)
-          ? current
-          : (access.linked_ad_accounts[0]?.id ?? ""),
-      );
-      setCampaigns(await listPaidCampaigns());
+      setTab((current) => current ?? (ads?.allowed ? "dashboard" : "planning"));
+      if (access?.campaigns_visible) {
+        setLinkedAccountId((current) =>
+          access.linked_ad_accounts.some((item) => item.id === current)
+            ? current
+            : (access.linked_ad_accounts[0]?.id ?? ""),
+        );
+        setCampaigns(await listPaidCampaigns());
+      }
+      if (ads?.allowed) await loadAdsLinks();
     } catch (cause) {
       setError(errorText(cause, t("loadError")));
     } finally {
       setLoading(false);
+      setLoaded(true);
     }
-  }, [isAuthenticated, locale, router, t]);
+  }, [isAuthenticated, loadAdsLinks, locale, router, t]);
+
+  // The Meta ads-permission callback lands here; read it once and clear it.
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const params = new URLSearchParams(window.location.search);
+    const outcome = params.get("result");
+    if (!outcome || params.get("connect") !== "meta") return;
+    setTab("accounts");
+    setConnectNotice(
+      outcome === "success"
+        ? { tone: "success", text: tAds("accounts.connectSuccess") }
+        : { tone: "error", text: tAds("accounts.connectError") },
+    );
+    window.history.replaceState(window.history.state, "", window.location.pathname);
+  }, [isAuthenticated, tAds]);
 
   useEffect(() => {
     void load();
@@ -219,7 +273,7 @@ export function CampaignsClient() {
     }
   }
 
-  if (isLoading || !isAuthenticated || (loading && readiness === null)) {
+  if (isLoading || !isAuthenticated || !loaded) {
     return (
       <div className="page-shell py-16">
         <div className="glass-card p-8 text-center text-white/55">
@@ -230,14 +284,33 @@ export function CampaignsClient() {
     );
   }
 
-  if (!readiness?.campaigns_visible) return null;
+  const planningVisible = Boolean(readiness?.campaigns_visible);
+  const adsVisible = Boolean(adsAccess?.allowed);
+  if (!planningVisible && !adsVisible) {
+    return error ? (
+      <div className="page-shell py-16">
+        <StatusMessage tone="error">{error}</StatusMessage>
+      </div>
+    ) : null;
+  }
+  const tabs: { key: CampaignTab; label: string; icon: typeof BarChart3 }[] = [
+    ...(adsVisible
+      ? [
+          { key: "dashboard" as const, label: tAds("tabs.dashboard"), icon: BarChart3 },
+          { key: "accounts" as const, label: tAds("tabs.accounts"), icon: Wallet },
+          { key: "create" as const, label: tAds("tabs.create"), icon: Plus },
+        ]
+      : []),
+    ...(planningVisible ? [{ key: "planning" as const, label: tAds("tabs.planning"), icon: Sparkles }] : []),
+  ];
+  const activeTab = tabs.some((item) => item.key === tab) ? (tab as CampaignTab) : tabs[0].key;
 
   return (
     <div className="page-shell space-y-6 py-10">
       <section className="glass-card overflow-hidden p-6 md:p-8">
         <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
           <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-electric-300/20 bg-electric-500/10 px-3 py-1 text-xs text-electric-200">
+            <div className="inline-flex items-center gap-2 rounded-full border border-crimson-300/20 bg-crimson-500/10 px-3 py-1 text-xs text-crimson-200">
               <Megaphone className="h-3.5 w-3.5" /> {t("eyebrow")}
             </div>
             <h1 className="mt-4 text-3xl font-bold text-white md:text-4xl">{t("title")}</h1>
@@ -254,9 +327,9 @@ export function CampaignsClient() {
           </button>
         </div>
 
-        <div className="mt-6 grid gap-3 sm:grid-cols-3">
+        {activeTab === "planning" && <div className="mt-6 grid gap-3 sm:grid-cols-3">
           <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-4">
-            <CircleDollarSign className="h-4 w-4 text-electric-300" />
+            <CircleDollarSign className="h-4 w-4 text-crimson-300" />
             <div className="mt-2 text-2xl font-bold text-white">{campaigns.length}</div>
             <div className="text-xs text-white/35">{t("campaignCount")}</div>
           </div>
@@ -265,19 +338,55 @@ export function CampaignsClient() {
             <div className="mt-2 text-2xl font-bold text-white">{pendingCount}</div>
             <div className="text-xs text-white/35">{t("pendingOwner")}</div>
           </div>
-          <div className="rounded-xl border border-violet-500/15 bg-violet-500/[0.04] p-4">
-            <BrainCircuit className="h-4 w-4 text-violet-300" />
+          <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+            <BrainCircuit className="h-4 w-4 text-zinc-300" />
             <div className="mt-2 text-sm font-semibold text-white">AIOS</div>
             <div className="mt-1 text-xs text-white/35">{t("adviceOnly")}</div>
           </div>
-        </div>
+        </div>}
+
+        {tabs.length > 1 && (
+          <div role="tablist" className="mt-6 flex flex-wrap gap-2">
+            {tabs.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === item.key}
+                  onClick={() => setTab(item.key)}
+                  className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm transition ${
+                    activeTab === item.key
+                      ? "border-crimson-400/40 bg-crimson-500/10 text-white"
+                      : "border-white/10 bg-white/[0.03] text-white/55 hover:text-white"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" /> {item.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
 
+      {adsVisible && activeTab !== "planning" && (
+        <p className="text-xs leading-5 text-white/35">{tAds("liveNotice")}</p>
+      )}
+      {adsAccess && activeTab === "dashboard" && <AdsDashboardPanel links={adsLinks} />}
+      {adsAccess && activeTab === "accounts" && (
+        <AdsAccountsPanel access={adsAccess} links={adsLinks} onChanged={loadAdsLinks} notice={connectNotice} />
+      )}
+      {adsAccess && activeTab === "create" && <AdsCampaignBuilder access={adsAccess} links={adsLinks} />}
+
+      {activeTab === "planning" && (
+      <>
+
       <section className="glass-card p-6 md:p-8">
         <div className="flex items-start gap-3">
-          <Sparkles className="mt-1 h-5 w-5 text-electric-300" />
+          <Sparkles className="mt-1 h-5 w-5 text-crimson-300" />
           <div>
             <h2 className="text-xl font-semibold text-white">{t("createTitle")}</h2>
             <p className="mt-1 text-sm text-white/45">{t("createDescription")}</p>
@@ -300,7 +409,7 @@ export function CampaignsClient() {
               ].map(([value, label]) => {
                 const liveReady = selectedAccount?.live_objectives.includes(value);
                 return (
-                  <option key={value} className="bg-ink-900" value={value}>
+                  <option key={value} className="bg-obsidian-900" value={value}>
                     {t(label)} — {liveReady ? t("objectiveLiveReady") : t("objectiveAnalysisOnly")}
                   </option>
                 );
@@ -312,7 +421,7 @@ export function CampaignsClient() {
             <span className="text-xs text-white/50">{t("adAccount")}</span>
             <select value={selectedAccount?.id ?? ""} onChange={(e) => setLinkedAccountId(e.target.value)} className="glass-input w-full rounded-xl px-4 py-3 text-sm text-white outline-none">
               {readiness?.linked_ad_accounts.map((account) => (
-                <option key={account.id} className="bg-ink-900" value={account.id}>{account.display_name} · {account.provider}</option>
+                <option key={account.id} className="bg-obsidian-900" value={account.id}>{account.display_name} · {account.provider}</option>
               ))}
             </select>
           </label>
@@ -364,7 +473,7 @@ export function CampaignsClient() {
             <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={4} className="glass-input w-full rounded-xl px-4 py-3 text-sm text-white outline-none" />
           </label>
 
-          <div className="md:col-span-2 xl:col-span-4 rounded-xl border border-electric-500/15 bg-electric-500/[0.04] p-4 text-xs leading-6 text-white/45">
+          <div className="md:col-span-2 xl:col-span-4 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-xs leading-6 text-white/45">
             {t("freedomNotice")}
           </div>
           <div className="md:col-span-2 xl:col-span-4">
@@ -377,9 +486,9 @@ export function CampaignsClient() {
       </section>
 
       {result && (
-        <section className="glass-card border border-violet-500/15 p-6 md:p-8">
+        <section className="glass-card border border-white/10 p-6 md:p-8">
           <div className="flex items-start gap-3">
-            <BrainCircuit className="mt-1 h-5 w-5 text-violet-300" />
+            <BrainCircuit className="mt-1 h-5 w-5 text-zinc-300" />
             <div className="flex-1">
               <h2 className="text-xl font-semibold text-white">{t("analysisTitle")}</h2>
               <p className="mt-1 text-sm text-white/45">{t("analysisDescription")}</p>
@@ -389,7 +498,7 @@ export function CampaignsClient() {
           <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
             <div className="rounded-xl border border-white/[0.06] p-4">
               <div className="text-xs text-white/35">{t("recommendation")}</div>
-              <div className="mt-2 text-sm font-semibold text-electric-200">{recommendationText(result.budget_assessment)}</div>
+              <div className="mt-2 text-sm font-semibold text-crimson-200">{recommendationText(result.budget_assessment)}</div>
             </div>
             <div className="rounded-xl border border-white/[0.06] p-4">
               <div className="text-xs text-white/35">{t("simulatedCpa")}</div>
@@ -442,7 +551,7 @@ export function CampaignsClient() {
                         key={key}
                         className={`rounded-lg border px-3 py-2 text-[11px] ${
                           current
-                            ? "border-electric-400/30 bg-electric-500/10 text-electric-100"
+                            ? "border-crimson-400/30 bg-crimson-500/10 text-crimson-100"
                             : reached
                               ? "border-green-500/15 bg-green-500/[0.05] text-green-200/80"
                               : "border-white/[0.05] text-white/25"
@@ -460,7 +569,7 @@ export function CampaignsClient() {
                   </div>
                 ) : null}
                 {campaign.manual_review_required ? (
-                  <div className="mt-3 rounded-lg border border-red-500/25 bg-red-500/[0.07] p-3 text-xs leading-5 text-red-200">
+                  <div className="mt-3 rounded-lg border border-rose-500/25 bg-rose-500/[0.07] p-3 text-xs leading-5 text-rose-200">
                     {t("manualReviewNote")}
                   </div>
                 ) : null}
@@ -470,6 +579,8 @@ export function CampaignsClient() {
           ))
         )}
       </section>
+      </>
+      )}
     </div>
   );
 }

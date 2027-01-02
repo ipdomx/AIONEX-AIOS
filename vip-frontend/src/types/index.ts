@@ -191,11 +191,14 @@ export interface FreeRegistrationPayload {
 
 export interface FreeTierStatus {
   plan: string;
+  /** Display name of the plan (paid plans and Free). */
+  plan_name?: string;
   free_tier: boolean;
   enabled?: boolean;
-  limits?: Record<string, number>;
+  /** `null` means the plan leaves this limit open (unlimited). */
+  limits?: Record<string, number | null>;
   usage?: Record<string, number>;
-  remaining?: Record<string, number>;
+  remaining?: Record<string, number | null>;
   period_started_at?: string;
   period_ends_at?: string;
 }
@@ -207,7 +210,25 @@ export type SecurityAccessLevel =
   | "advanced"
   | "elite"
   | "autonomous"
-  | "owner";
+  | "owner"
+  | "subscriber";
+
+export type SecurityVerificationMethod = "http_file" | "dns_txt";
+
+export interface SecurityLabLimits {
+  max_verified_targets: number;
+  max_scans_per_month: number;
+  max_concurrent_scans: number;
+}
+
+export interface SecurityLabUsage {
+  targets: number;
+  verified_targets: number;
+  scans_this_month: number;
+  active_scans: number;
+  period_start: string;
+  period_end: string;
+}
 
 export interface SecurityLabAccess {
   enabled: boolean;
@@ -215,6 +236,58 @@ export interface SecurityLabAccess {
   level: SecurityAccessLevel | null;
   profiles: SecurityProfile[];
   deep_validation_requires_clone: boolean;
+  source?: "owner" | "grant" | "subscription" | null;
+  denial_code?: string | null;
+  upgrade_required?: boolean;
+  plan_code?: string | null;
+  entitled_plans?: string[];
+  limits?: SecurityLabLimits | null;
+  usage?: SecurityLabUsage;
+  reports_available?: boolean;
+  verification?: {
+    methods: SecurityVerificationMethod[];
+    http_file_path: string;
+    dns_record_prefix: string;
+    dns_value_prefix: string;
+    reverify_after_days: number;
+  };
+}
+
+export interface SecurityVerificationInstructions {
+  method: string;
+  path: string;
+  url?: string;
+  challenge: string;
+  methods?: {
+    http_file: {
+      method: "http_file";
+      available: boolean;
+      path: string;
+      url: string;
+      content: string;
+    };
+    dns_txt: {
+      method: "dns_txt";
+      available: boolean;
+      record_name: string | null;
+      record_type: "TXT";
+      record_value: string;
+    };
+  };
+}
+
+export interface SecurityScanReport {
+  scan: SecurityScanRecord;
+  target: {
+    id: string;
+    origin: string;
+    hostname: string;
+    verification_method: string;
+    verified_at: string | null;
+  } | null;
+  severity_counts: Record<string, number>;
+  findings_by_severity: Record<string, SecurityFindingRecord[]>;
+  generated_at: string;
 }
 
 export interface SecurityTool {
@@ -383,6 +456,7 @@ export interface ThreeDAccess {
     model: string;
     operator: string;
     license: string;
+    attribution?: string;
     territory_limited: boolean;
     tencent_affiliation: boolean | null;
     machine_generated: boolean;
@@ -390,6 +464,10 @@ export interface ThreeDAccess {
   };
   third_party_terms_version: string;
   third_party_terms_required: boolean;
+  /** "available" here; a paused/unavailable provider answers 503 instead. */
+  provider_state?: "available" | "paused" | "unavailable";
+  provider_failover?: boolean;
+  provider_states?: Record<string, string>;
 }
 
 export interface ThreeDArtifact {
@@ -462,6 +540,16 @@ export interface ThreeDGenerationJob {
   artifact: ThreeDArtifact | null;
 }
 
+/** A Blender-converted format that was really produced and stored for this artifact. */
+export interface ThreeDArtifactExport {
+  format: "obj" | "fbx" | "usdz";
+  filename: string;
+  media_type: string;
+  size_bytes: number;
+  sha256: string;
+  url: string;
+}
+
 export interface ThreeDArtifactLinks {
   job_id: string;
   artifact_id: string;
@@ -471,6 +559,9 @@ export interface ThreeDArtifactLinks {
   sha256: string;
   view_url: string;
   download_url: string;
+  /** Server-side conversions; absent or empty when Blender was unavailable. */
+  exports?: ThreeDArtifactExport[];
+  preview_url?: string | null;
   expires_in: number;
   expires_at: string;
 }
@@ -1023,6 +1114,7 @@ export interface PaidCampaignReadiness {
   social_accounts_allowed: boolean;
   linked_ad_accounts: PaidCampaignAdAccount[];
   campaigns_visible: boolean;
+  ads_management_visible?: boolean;
   reason: string;
   live_provider_mutation_allowed: false;
   automatic_execution_allowed: false;
@@ -1062,4 +1154,524 @@ export interface PaidCampaignPreparationResult {
   real_spend_allowed: false;
   live_provider_call: false;
   live_campaign_mutation: false;
+}
+
+export type SocialProviderStatus = "configured" | "not_configured" | "coming_soon";
+
+export interface SocialProvider {
+  key: string;
+  display_name: string;
+  status: SocialProviderStatus;
+  reason: string | null;
+  connectable: boolean;
+  account_providers: string[];
+  scopes: string[];
+  capabilities: Record<string, string[]>;
+  supports_pkce: boolean;
+}
+
+export interface SocialConnection {
+  id: string;
+  provider: string;
+  external_user_id: string;
+  display_name: string;
+  avatar_url: string | null;
+  requested_scopes: string[];
+  granted_scopes: string[];
+  token_expires_at: string | null;
+  status: "pending_selection" | "active" | "revoked" | string;
+  health_state: string;
+  health_reasons: string[];
+  last_health_at: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface SocialAsset {
+  asset_id: string;
+  provider: "facebook" | "instagram" | string;
+  account_kind: string;
+  external_id: string;
+  display_name: string;
+  handle: string | null;
+  avatar_url: string | null;
+  linked_external_id: string | null;
+  tasks: string[];
+  connected: boolean;
+  connectable: boolean;
+}
+
+export interface SocialAccount {
+  id: string;
+  connection_id: string | null;
+  provider: "facebook" | "instagram" | string;
+  connector: string | null;
+  account_kind: string;
+  external_account_id: string;
+  display_name: string;
+  handle: string | null;
+  avatar_url: string | null;
+  scopes: string[];
+  linked_external_id: string | null;
+  status: string;
+  health_state: string;
+  health_reasons: string[];
+  token_expires_at: string | null;
+  last_health_at: string | null;
+  credential_stored: boolean;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface SocialConnectResult {
+  items: SocialAccount[];
+  skipped: { asset_id: string; reason: string }[];
+}
+
+export interface SocialDisconnectResult {
+  account: SocialAccount;
+  connection_revoked: boolean;
+  provider_revoked: boolean;
+}
+
+// --- Social publishing (P3 3.3-3.5). Results carry Graph ids, never tokens.
+
+export type SocialPostType = "text" | "link" | "image" | "carousel" | "video" | "reel";
+
+export type SocialPostStatus =
+  | "draft"
+  | "scheduled"
+  | "publishing"
+  | "published"
+  | "partially_failed"
+  | "failed"
+  | "canceled";
+
+export type SocialTargetStatus =
+  | "pending"
+  | "publishing"
+  | "retry_wait"
+  | "published"
+  | "failed"
+  | "canceled";
+
+export interface SocialPostAttempt {
+  attempt_number: number;
+  outcome: string;
+  transient: boolean;
+  error_code: string | null;
+  error_message: string | null;
+  remote_post_id: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface SocialPostTarget {
+  id: string;
+  account_id: string | null;
+  provider: "facebook" | "instagram" | string;
+  account_name: string;
+  overrides: { caption?: string; share_to_feed?: boolean };
+  status: SocialTargetStatus;
+  attempts: number;
+  max_attempts: number;
+  next_attempt_at: string | null;
+  remote_post_id: string | null;
+  permalink: string | null;
+  error_code: string | null;
+  error_message: string | null;
+  published_at: string | null;
+  last_attempt_at: string | null;
+  attempt_log?: SocialPostAttempt[];
+}
+
+export interface SocialPost {
+  id: string;
+  status: SocialPostStatus;
+  post_type: SocialPostType;
+  caption: string;
+  link_url: string | null;
+  media: { ref: string }[];
+  scheduled_at: string | null;
+  timezone: string;
+  retry_policy: { max_attempts?: number; backoff_seconds?: number };
+  published_at: string | null;
+  canceled_at: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+  targets: SocialPostTarget[];
+}
+
+export interface SocialPostInput {
+  post_type: SocialPostType;
+  caption: string;
+  link_url?: string | null;
+  media: string[];
+  account_ids: string[];
+  overrides?: Record<string, { caption?: string; share_to_feed?: boolean }>;
+  timezone: string;
+  retry_policy?: { max_attempts: number; backoff_seconds: number };
+  client_idempotency_key?: string;
+}
+
+export interface SocialValidationIssue {
+  code: string;
+  severity: "error" | "warning";
+  field: string;
+}
+
+export interface SocialValidationReport {
+  valid: boolean;
+  targets: {
+    target_id: string | null;
+    account_id: string | null;
+    provider: string;
+    issues: SocialValidationIssue[];
+  }[];
+  media: {
+    ref: string;
+    kind: string;
+    media_type: string;
+    size_bytes: number;
+    width: number | null;
+    height: number | null;
+    duration_ms: number | null;
+  }[];
+}
+
+export interface SocialMediaItem {
+  ref: string;
+  id: string;
+  source: "upload" | "studio";
+  kind: "image" | "video" | string;
+  filename: string;
+  title?: string;
+  media_type: string;
+  size_bytes: number;
+  width: number | null;
+  height: number | null;
+  duration_ms: number | null;
+  created_at: string | null;
+}
+
+// --- Social unified inbox (P3 3.6). Message text comes from Meta users and is
+// always rendered as plain text.
+export type SocialInboxChannel = "comment" | "dm";
+export type SocialInboxStatus = "open" | "pending" | "closed";
+
+export interface SocialInboxReplyWindow {
+  applies: boolean;
+  open: boolean;
+  expires_at: string | null;
+}
+
+export interface SocialInboxConversation {
+  id: string;
+  account_id: string;
+  account_name: string | null;
+  account_handle: string | null;
+  account_status: string;
+  provider: "facebook" | "instagram" | string;
+  channel: SocialInboxChannel;
+  object_ref: string | null;
+  participant_ref: string | null;
+  participant_name: string | null;
+  status: SocialInboxStatus;
+  unread_count: number;
+  assigned_to_id: string | null;
+  last_message_at: string | null;
+  last_inbound_at: string | null;
+  last_message_preview: string;
+  sentiment: string;
+  tags: string[];
+  reply_window: SocialInboxReplyWindow;
+  version: number;
+}
+
+export interface SocialInboxMessage {
+  id: string;
+  external_message_ref: string;
+  parent_ref: string | null;
+  direction: "inbound" | "outbound";
+  kind: string;
+  author_name: string | null;
+  body: string;
+  attachments: { type: string; url?: string }[];
+  hidden: boolean;
+  removed: boolean;
+  source: string;
+  sent_by_id: string | null;
+  sent_at: string;
+}
+
+export interface SocialInboxThread extends SocialInboxConversation {
+  messages: SocialInboxMessage[];
+}
+
+export interface SocialInboxAccountReadiness {
+  account_id: string;
+  provider: string;
+  display_name: string;
+  handle: string | null;
+  state: "ready" | "awaiting_permission" | "reconnect_required" | "disconnected";
+  missing_scopes: string[];
+  webhook_subscribed_at: string | null;
+}
+
+export interface SocialInboxReadiness {
+  meta_app_configured: boolean;
+  webhook_configured: boolean;
+  webhook_url: string;
+  poll_enabled: boolean;
+  poll_seconds: number;
+  messaging_window_hours: number;
+  live_verified: boolean;
+  accounts: SocialInboxAccountReadiness[];
+}
+
+export interface SocialInboxSuggestion {
+  reply: string;
+  language: string;
+  model: string;
+  provider: string;
+  aionex_ai: boolean;
+}
+
+export interface MetaDataDeletionStatus {
+  confirmation_code: string;
+  kind: "deletion" | "deauthorize";
+  status: string;
+  requested_at: string;
+  completed_at: string | null;
+  connections_revoked: number;
+  accounts_cleared: number;
+  conversations_deleted: number;
+}
+
+export interface SocialAiAssistResult {
+  caption: string;
+  hashtags: string[];
+  mode: "draft" | "improve" | "hashtags";
+  language: string;
+  model: string;
+  provider: string;
+  aionex_ai: boolean;
+}
+
+// --- P4 Meta Ads for users (roadmap 4.1-4.5). Tokens never reach the browser.
+
+export interface AdsAccess {
+  allowed: boolean;
+  level: "owner" | "grant" | "subscriber" | null;
+  source: string | null;
+  reason: string;
+  plan_code: string | null;
+  entitlement: string;
+  activation_enabled: boolean;
+  daily_cap_minor: number;
+  lifetime_cap_minor: number;
+  max_ad_accounts: number;
+  max_active_campaigns: number;
+  owner_token_fallback: boolean;
+  live_verified: boolean;
+  activation_phrase: string;
+}
+
+export interface AdsConnection {
+  id: string;
+  display_name: string;
+  status: string;
+  ads_scopes_granted: string[];
+  ads_scopes_missing: string[];
+  can_read: boolean;
+  can_manage: boolean;
+  token_expires_at: string | null;
+}
+
+export interface AdsAvailableAccount {
+  ad_account_id: string;
+  name: string;
+  currency: string;
+  timezone_name: string;
+  account_status: number;
+  active: boolean;
+  business_name: string | null;
+  linked: boolean;
+}
+
+export interface AdAccountLink {
+  id: string;
+  ad_account_id: string;
+  name: string;
+  currency: string;
+  timezone_name: string;
+  account_status: number;
+  business_name: string | null;
+  source: "oauth" | "owner_token";
+  connection_id: string | null;
+  status: string;
+  cpa_target_minor: number | null;
+  insights_synced_through: string | null;
+  last_sync_at: string | null;
+  next_sync_at: string | null;
+  throttle_until: string | null;
+  sync_state: string;
+  sync_error: string | null;
+  created_at: string | null;
+}
+
+export interface AdsKpi {
+  value: number | null;
+  previous: number | null;
+  change_pct: number | null;
+}
+
+export interface AdsMetrics {
+  spend: number;
+  impressions: number;
+  reach: number;
+  clicks: number;
+  link_clicks: number;
+  conversions: number;
+  conversion_value: number;
+  ctr: number | null;
+  cpc: number | null;
+  cpm: number | null;
+  cpa: number | null;
+  roas: number | null;
+  frequency: number | null;
+}
+
+export interface AdsCampaignMetrics extends AdsMetrics {
+  campaign_id: string;
+  name: string;
+}
+
+export interface AdsBreakdownMetrics extends AdsMetrics {
+  value: string;
+}
+
+export interface AdsTrendPoint {
+  day: string;
+  spend: number;
+  impressions: number;
+  clicks: number;
+  conversions: number;
+  ctr: number | null;
+  cpa: number | null;
+  roas: number | null;
+}
+
+export interface AdsAlert {
+  type: "spend_spike" | "cpa_above_target" | "frequency_fatigue" | string;
+  severity: "warning" | "info" | string;
+  campaign_id?: string;
+  name?: string;
+  evidence: Record<string, number | string | null>;
+}
+
+export interface AdsDashboard {
+  link: AdAccountLink;
+  currency: string;
+  period: { from: string; to: string };
+  previous_period: { from: string; to: string };
+  kpis: Record<string, AdsKpi>;
+  trend: AdsTrendPoint[];
+  campaigns: { basis: "roas" | "cpa" | "ctr"; top: AdsCampaignMetrics[]; bottom: AdsCampaignMetrics[]; count: number };
+  breakdowns: Record<string, AdsBreakdownMetrics[]>;
+  alerts: AdsAlert[];
+  has_data: boolean;
+  synced_through: string | null;
+  simulated: false;
+  live_verified: boolean;
+}
+
+export interface AdsRecommendation {
+  type: "budget_shift" | "creative_fatigue" | "audience" | "bid_or_schedule" | "other";
+  title: string;
+  action: string;
+  rationale: string;
+  evidence: Record<string, number>;
+  advisory_only: true;
+  auto_apply: false;
+}
+
+export interface AdsRecommendationRun {
+  id: string;
+  link_id: string;
+  period: { from: string; to: string };
+  provider: string;
+  model: string;
+  aionex_ai: boolean;
+  items: AdsRecommendation[];
+  rejected: number;
+  advisory_only: true;
+  auto_apply: false;
+  created_at: string | null;
+}
+
+export type AdsObjective = "traffic" | "awareness" | "engagement";
+
+export interface AdsCampaign {
+  id: string;
+  link_id: string;
+  name: string;
+  objective: AdsObjective | string;
+  status: "draft" | "provisioning" | "paused" | "active" | "auto_paused" | "failed" | string;
+  currency: string;
+  daily_budget_minor: number | null;
+  lifetime_budget_minor: number | null;
+  start_time: string | null;
+  end_time: string | null;
+  targeting: Record<string, unknown>;
+  creative: Record<string, unknown>;
+  provisioned: boolean;
+  meta_campaign_id: string | null;
+  spend_to_date: number;
+  spend_today: number;
+  activated_at: string | null;
+  paused_at: string | null;
+  pause_reason: string | null;
+  error_code: string | null;
+  created_at: string | null;
+  live_verified: boolean;
+}
+
+export interface AdsCampaignInput {
+  link_id: string;
+  name: string;
+  objective: AdsObjective;
+  daily_budget_minor?: number | null;
+  lifetime_budget_minor?: number | null;
+  start_time?: string | null;
+  end_time?: string | null;
+  targeting: {
+    countries: string[];
+    age_min: number;
+    age_max: number;
+    genders: number[];
+    publisher_platforms: ("facebook" | "instagram")[];
+  };
+  creative: {
+    source: "upload" | "studio" | "post";
+    media_ref?: string | null;
+    post_target_id?: string | null;
+    page_account_id?: string | null;
+    instagram_account_id?: string | null;
+    message?: string;
+    headline?: string;
+    link_url?: string | null;
+    call_to_action?: string;
+  };
+  client_idempotency_key: string;
+}
+
+export interface AdsUsage {
+  currency: string;
+  spend_today: number;
+  spend_lifetime: number;
+  active_daily_budgets_minor: number;
+  active_campaigns: number;
+  daily_cap_minor: number;
+  lifetime_cap_minor: number;
 }

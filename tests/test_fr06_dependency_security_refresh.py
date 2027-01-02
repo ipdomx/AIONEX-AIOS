@@ -57,8 +57,8 @@ def test_every_grpc_lock_instance_is_patched_and_matches_override() -> None:
 
 def test_no_unrelated_direct_frontend_dependency_upgrade() -> None:
     manifest = json.loads((VIP / "package.json").read_text())
-    assert manifest["dependencies"]["firebase"] == "12.16.0"
-    assert manifest["dependencies"]["next"] == "15.5.27"
+    assert manifest["dependencies"]["firebase"] == "12.19.0"  # weekly minor group, 2026-12-05
+    assert manifest["dependencies"]["next"] == "15.5.29"  # FR-23: GHSA-2464-fhr4-w9xw
     assert manifest["dependencies"]["react"] == "18.3.1"
     assert manifest["overrides"]["sharp"] == "0.35.5"
 
@@ -76,6 +76,8 @@ def test_existing_gpu_install_compatibility_checks_retained() -> None:
 def test_brace_expansion_lock_instances_include_all_new_fixes(path: str, patched: str) -> None:
     lock = json.loads((VIP / "package-lock.json").read_text())
     node = lock["packages"][path]
-    assert node["version"] == patched
+    # At least the patched release, same major line; later fixes are welcome.
+    assert version(node["version"]) >= version(patched)
+    assert version(node["version"])[0] == version(patched)[0]
     assert node["integrity"].startswith("sha512-")
-    assert node["resolved"] == f"https://registry.npmjs.org/brace-expansion/-/brace-expansion-{patched}.tgz"
+    assert node["resolved"] == f"https://registry.npmjs.org/brace-expansion/-/brace-expansion-{node['version']}.tgz"

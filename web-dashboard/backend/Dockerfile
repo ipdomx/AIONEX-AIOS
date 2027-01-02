@@ -24,9 +24,25 @@ ENV PATH="/opt/venv/bin:$PATH" \
 FROM python:3.11-alpine3.23@sha256:f73754c398b259dfbbe482361dca8b464dea57da74efe5214966ca2ee767ee12 AS runtime
 
 WORKDIR /app
+# Security floors (CVE-2026-107891 musl, CVE-2026-85091 zlib). Alpine retires
+# superseded revisions, so require a minimum, keep signed APK verification, and
+# fail the build if the resolved version is older than the fixed revision.
+# krb5-libs arrives with libpq: CVE-2026-107364, -40356, -71199, -71200 fixed in 1.22.3-r0.
+# BusyBox (busybox, busybox-binsh, ssl_client): CVE-2026-140044 fixed in 1.37.0-r31.
 RUN set -eux; \
     apk upgrade --no-cache sqlite-libs libcrypto3 libssl3 libuuid; \
+    apk add --no-cache --upgrade 'musl>=1.2.5-r24' 'musl-utils>=1.2.5-r24' 'zlib>=1.3.2-r1' \
+      'busybox>=1.37.0-r31' 'busybox-binsh>=1.37.0-r31' 'ssl_client>=1.37.0-r31'; \
+    for floor in musl:1.2.5-r24 musl-utils:1.2.5-r24 zlib:1.3.2-r1 busybox:1.37.0-r31 busybox-binsh:1.37.0-r31 ssl_client:1.37.0-r31; do \
+      name="${floor%%:*}"; minimum="${floor#*:}"; \
+      installed="$(apk list --installed "$name" | awk -v n="$name" '$1 ~ ("^" n "-[0-9]") {print $1; found=1; exit} END{if(!found)exit 1}')"; \
+      comparison="$(apk version -t "${installed#"$name"-}" "$minimum")"; \
+      case "$comparison" in '='|'>') ;; *) echo "$installed is below $minimum" >&2; exit 1 ;; esac; \
+    done; \
     apk add --no-cache ca-certificates curl bash su-exec postgresql16-client libpq libgcc libstdc++; \
+    apk add --no-cache --upgrade 'krb5-libs>=1.22.3-r0'; \
+    installed="$(apk list --installed krb5-libs | awk '$1 ~ /^krb5-libs-[0-9]/ {print $1; exit}')"; \
+    case "$(apk version -t "${installed#krb5-libs-}" 1.22.3-r0)" in '='|'>') ;; *) echo "$installed is below 1.22.3-r0" >&2; exit 1 ;; esac; \
     rm -rf /usr/local/lib/python3.11/ensurepip \
            /usr/local/lib/python3.11/site-packages/pip* \
            /usr/local/lib/python3.11/site-packages/setuptools* \
@@ -42,6 +58,8 @@ ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 COPY . .
+# L-01: aios ships inside the image (named context aios_src = repo src/); never read from the host.
+COPY --from=aios_src aios /app/aios-src/aios
 RUN rm -rf /app/tests
 
 RUN addgroup -g 1000 aionex \

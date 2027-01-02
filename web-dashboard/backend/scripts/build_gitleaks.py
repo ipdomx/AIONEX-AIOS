@@ -42,7 +42,7 @@ def read_lock(directory: Path) -> dict[str, Any]:
         raise ValueError("Stable Go toolchain required")
     if lock["toolchain_url"] != "https://go.dev/dl/" + lock["toolchain_version"] + ".linux-amd64.tar.gz":
         raise ValueError("Unexpected toolchain location")
-    if lock["local_version"] != lock["upstream_version"] + "+aios.1":
+    if lock["local_version"] != lock["upstream_version"] + "+aios.2":
         raise ValueError("Explicit local build version required")
     for digest in [lock["source_sha256"], lock["toolchain_sha256"], lock["expected_binary_sha256"], *lock["files"].values()]:
         if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):

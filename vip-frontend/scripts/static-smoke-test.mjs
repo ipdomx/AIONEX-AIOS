@@ -15,11 +15,17 @@ const localizedRoutes = [
   "register",
   "profile",
   "projects",
+  "3d",
+  "social",
+  "social/compose",
+  "social/calendar",
+  "social/inbox",
   "notifications",
   "support",
   "pricing",
   "legal/privacy",
   "legal/terms",
+  "legal/data-deletion",
 ];
 const expectedUrls = [
   "/",

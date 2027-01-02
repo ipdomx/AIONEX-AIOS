@@ -144,12 +144,20 @@ async def catalogue(session: AsyncSession, store: StoreName) -> list[dict[str, A
     return result
 
 
+class StoreNotificationRejected(ValueError):
+    """A store notification whose signature did not verify (answered 400)."""
+
+
+class StoreVerificationUnavailable(RuntimeError):
+    """Store verification is not configured on this deployment (an operator setting, not a client error)."""
+
+
 def _apple_verifier():
     try:
         from appstoreserverlibrary.models.Environment import Environment
         from appstoreserverlibrary.signed_data_verifier import SignedDataVerifier
     except ImportError as exc:
-        raise RuntimeError("App Store Server Library is not installed") from exc
+        raise StoreVerificationUnavailable("App Store Server Library is not installed") from exc
     env = (
         Environment.PRODUCTION
         if settings.APP_STORE_ENVIRONMENT.lower() == "production"
@@ -160,7 +168,7 @@ def _apple_verifier():
         p.read_bytes() for p in sorted(roots_dir.glob("*.der"))
     ]
     if not roots:
-        raise RuntimeError("Apple root certificates are not configured")
+        raise StoreVerificationUnavailable("Apple root certificates are not configured")
     return SignedDataVerifier(
         roots, True, env, settings.APP_STORE_BUNDLE_ID, settings.APP_STORE_APPLE_ID
     )
@@ -170,7 +178,7 @@ async def _google_access_token() -> str:
     try:
         creds = json.loads(settings.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON or "")
     except json.JSONDecodeError as exc:
-        raise RuntimeError("Invalid Google Play service account JSON") from exc
+        raise StoreVerificationUnavailable("Google Play service account is not configured") from exc
     now = int(_now().timestamp())
     assertion = jwt.encode(
         {
@@ -600,8 +608,14 @@ async def submit_purchase_for_verification(
 async def process_app_store_notification(
     session: AsyncSession, signed_payload: str
 ) -> dict[str, Any]:
+    from appstoreserverlibrary.signed_data_verifier import VerificationException
+
     verifier = _apple_verifier()
-    notification = verifier.verify_and_decode_notification(signed_payload)
+    try:
+        notification = verifier.verify_and_decode_notification(signed_payload)
+    except VerificationException as exc:
+        # 2026-12-25: a forged/invalid signature is the caller's fault (was an uncaught 500).
+        raise StoreNotificationRejected("App Store notification signature was rejected") from exc
     event_id = (
         notification.notificationUUID
         or hashlib.sha256(signed_payload.encode()).hexdigest()

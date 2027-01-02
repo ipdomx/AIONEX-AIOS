@@ -40,7 +40,7 @@ def read_lock(folder: Path) -> dict[str, Any]:
               "modules", "expected_binary_sha256"}
     if not isinstance(lock, dict) or set(lock) != fields:
         raise ValueError("Complete immutable Trivy lock required")
-    if lock["upstream_version"] != "0.74.0" or lock["local_version"] != "0.74.0+aios.1":
+    if lock["upstream_version"] != "0.74.0" or lock["local_version"] != "0.74.0+aios.3":
         raise ValueError("Explicit local Trivy identity required")
     if not isinstance(lock["upstream_commit"], str) or not re.fullmatch(r"[a-f0-9]{40}", lock["upstream_commit"]):
         raise ValueError("Immutable source commit required")
@@ -238,13 +238,19 @@ def main() -> None:
     for name, version in lock["modules"].items():
         if "\tdep\t" + name + "\t" + version + "\t" not in linked:
             raise RuntimeError("Required linked module missing")
+    # docker/docker stays in go.mod only through upstream test helpers
+    # (testdocker, testcontainers); its engine code must never be linked in.
+    if any(len(f := line.split()) > 1 and f[0] == "dep" and f[1] == "github.com/docker/docker"
+           for line in linked.splitlines()):
+        raise RuntimeError("Docker engine module linked into executable")
     (output / "binary-modules.txt").write_text(linked)
     shutil.copyfile(source / "LICENSE", output / "TRIVY-LICENSE")
     proof = {"lock": lock, "source_files_unchanged": before, "selected_packages": TEST_PACKAGES,
              "selected_tests": counts, "all_upstream_tests_claimed": False,
              "cold_command_timeout_seconds": COLD_COMMAND_TIMEOUT_SECONDS,
              "go_package_test_timeout_seconds": 120,
-             "binary_sha256": sha(binary), "local_rebuild_not_upstream_binary": True,
+             "binary_sha256": sha(binary), "docker_engine_module_linked": False,
+             "local_rebuild_not_upstream_binary": True,
              "production_changed": False, "full_image_security_passed": False}
     (output / "trivy-build-provenance.json").write_text(json.dumps(proof, indent=2) + "\n")
     print(json.dumps({k: v for k, v in proof.items() if k not in {"lock", "source_files_unchanged"}}))

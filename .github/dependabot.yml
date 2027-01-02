@@ -14,6 +14,34 @@ updates:
     # test-only manifests would erase the negative-control fixture.
     exclude-paths:
       - "tests/security_acceptance_lab/fixtures/vulnerable/**"
+      # Semgrep's isolated venv pins mcp/PyJWT to match the in-house patched
+      # semgrep wheel; it is upgraded together with that wheel.
+      - "requirements-security-semgrep.txt"
+    ignore:
+      # Major versions change APIs; they are planned and tested by hand.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # FastAPI 0.143 telemetry breaks on opentelemetry-api 1.46+ (FIXES-LOG 12-04).
+      - dependency-name: "opentelemetry-api"
+        versions: [">=1.46.0"]
+      # Built in-house as patched wheels (`+aios` local versions) for the
+      # security tools image; upgraded together with their patches.
+      - dependency-name: "pip"
+      - dependency-name: "semgrep"
+      # Password hashing. 1.9.x comes from new maintainers after years without
+      # releases (published as "libpass" in between); review before adopting.
+      - dependency-name: "passlib"
+      # strawberry-graphql 0.328+ needs graphql-core 3.3, which graphene 3.4.3
+      # (also installed) does not allow; upgrade the two together by hand.
+      - dependency-name: "strawberry-graphql"
+        versions: [">=0.328.0"]
+      # firebase-admin pins httpx==0.28.1 exactly; follow firebase-admin.
+      - dependency-name: "httpx"
+        versions: [">=0.29.0"]
+      # SQLAlchemy 2.1 changes select() typing (mypy fails across services);
+      # a planned upgrade, not a weekly patch.
+      - dependency-name: "sqlalchemy"
+        versions: [">=2.1.0"]
     groups:
       python-runtime:
         patterns: ["*"]
@@ -28,6 +56,12 @@ updates:
       timezone: "Etc/UTC"
     open-pull-requests-limit: 10
     labels: ["dependencies", "security"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # eslint-config-next 15 supports ESLint up to 9; ESLint 10 waits for Next 16.
+      - dependency-name: "eslint"
+        versions: [">=10.0.0"]
     groups:
       frontend-runtime:
         patterns: ["*"]
@@ -44,5 +78,60 @@ updates:
     labels: ["dependencies", "security"]
     groups:
       actions:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  # Areas that had no automatic updates, so advisories piled up and broke CI
+  # all at once (FIXES-LOG 12-04). Majors are planned and tested by hand.
+  - package-ecosystem: npm
+    directory: "/vip-frontend"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:00"
+      timezone: "Etc/UTC"
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "security"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "eslint"
+        versions: [">=10.0.0"]
+    groups:
+      vip-runtime:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: npm
+    directory: "/infra/runpod/hunyuan3d/gltf-tools"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:20"
+      timezone: "Etc/UTC"
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "security"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      gltf-tools:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: pub
+    directory: "/app"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:40"
+      timezone: "Etc/UTC"
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "security"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      app-runtime:
         patterns: ["*"]
         update-types: ["minor", "patch"]

@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import json
 import socket
-from importlib.metadata import version
 from types import SimpleNamespace
 
 import pytest
@@ -13,6 +12,7 @@ from fastapi import FastAPI
 
 from app.api.v1.endpoints import websocket as websocket_endpoint
 from app.realtime import authorized_socket
+from tests.pinned_versions import assert_installed_pin
 
 
 class _DummySession:
@@ -59,8 +59,8 @@ class _DummyRealtimeRuntime:
 
 @pytest.mark.asyncio
 async def test_uvicorn_websockets_transport_uses_project_realtime_endpoint(monkeypatch) -> None:
-    assert version("uvicorn") == "0.52.4"
-    assert version("websockets") == "17.1"
+    assert_installed_pin("uvicorn", 0)
+    assert_installed_pin("websockets", 17)
 
     # This test is transport-only; policy database behavior is covered by the
     # real PostgreSQL/WebSocket governance suite.

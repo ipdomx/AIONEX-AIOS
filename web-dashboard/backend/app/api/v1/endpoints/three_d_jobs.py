@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from app.services import plan_usage
 from app.services.host_maintenance_media_enqueue import require_media_enqueue_admission
 
 from datetime import timedelta
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import (
     APIRouter,
@@ -58,6 +59,12 @@ from app.services.three_d_product import (
     project_for_actor,
     validate_image_payload,
 )
+from app.services.three_d_conversion import (
+    EXPORT_FILENAMES,
+    EXPORT_MEDIA_TYPES,
+    THUMBNAIL_KEY,
+    stored_exports,
+)
 from app.services.three_d_storage import (
     GLB_MEDIA_TYPE,
     ThreeDObjectStore,
@@ -96,23 +103,47 @@ async def _licensed_provider_route(
 ) -> tuple[str, str | None, str, dict]:
     country, country_source = await request_country(session, actor, request)
     blocked: list[str] = []
+    provider_states: dict[str, str] = {}
     for provider in provider_candidates(policy, country):
         if not await provider_runtime_configured(provider):
             blocked.append(provider)
+            provider_states[provider] = "unconfigured"
             continue
         try:
             await assert_provider_available(session, provider=provider)
         except HTTPException as exc:
             if exc.status_code != 503:
                 raise
+            # A paused (or credential-rejected) endpoint fails over to the
+            # next licensed candidate exactly like an open circuit.
             blocked.append(provider)
+            detail: dict[str, Any] = exc.detail if isinstance(exc.detail, dict) else {}
+            provider_states[provider] = (
+                "paused"
+                if detail.get("code") == "THREE_D_PROVIDER_PAUSED"
+                else "auth_rejected"
+                if detail.get("code") == "THREE_D_PROVIDER_AUTH"
+                else "circuit_open"
+            )
             continue
+        # Routing evidence for the access response; never persisted on a job.
+        request.state.three_d_provider_route = {
+            "provider_state": "available",
+            "provider_failover": bool(blocked),
+            "provider_states": {**provider_states, provider: "available"},
+        }
         return provider, country, country_source, provider_disclosure(policy, provider)
+    paused = bool(provider_states) and all(
+        state in {"paused", "auth_rejected"} for state in provider_states.values()
+    )
     raise HTTPException(
         status_code=503,
         detail={
             "code": "THREE_D_PROVIDERS_UNAVAILABLE",
             "providers": blocked,
+            "provider_state": "paused" if paused else "unavailable",
+            "provider_states": provider_states,
+            "queueing": False,
             "message": "All licensed 3D providers are temporarily unavailable.",
         },
     )
@@ -139,6 +170,10 @@ async def get_three_d_access(
             "model_disclosure": disclosure,
             "third_party_terms_version": policy["third_party_terms_version"],
             "third_party_terms_required": True,
+            **dict(
+                getattr(request.state, "three_d_provider_route", None)
+                or {"provider_state": "available", "provider_failover": False}
+            ),
         }
     )
     await session.commit()
@@ -222,6 +257,7 @@ async def create_three_d_job(
     body = await image.read(max_bytes + 1)
     content_type = str(image.content_type or "").strip().lower()
     validate_image_payload(content_type, body, max_bytes)
+    await plan_usage.assert_storage_available(session, actor, len(body))
 
     policy = await get_three_d_policy(session)
     selected_texture = min(
@@ -645,26 +681,35 @@ async def download_local_three_d_artifact(
             expires_at = expires_at.replace(tzinfo=now().tzinfo)
         if expires_at <= now():
             raise HTTPException(status_code=410, detail="3D artifact retention period has expired")
+    object_key, checksum, size_bytes = artifact.object_key, artifact.checksum, artifact.size_bytes
+    media_type, filename = GLB_MEDIA_TYPE, artifact.filename
+    if grant.variant != "glb":
+        entry = stored_exports(artifact.artifact_metadata).get(grant.variant)
+        if entry is None:
+            raise HTTPException(status_code=404, detail="3D artifact format is unavailable")
+        object_key, checksum, size_bytes = entry["object_key"], entry["sha256"], entry["size_bytes"]
+        media_type = EXPORT_MEDIA_TYPES[grant.variant]
+        filename = EXPORT_FILENAMES[grant.variant]
     try:
         store = ThreeDObjectStore()
         if not store.is_local:
             raise ThreeDStorageError("3D local storage is not active")
         path = store.verified_local_path(
-            artifact.object_key,
-            checksum=artifact.checksum,
-            size_bytes=artifact.size_bytes,
+            object_key,
+            checksum=checksum,
+            size_bytes=size_bytes,
         )
     except ThreeDStorageError as exc:
         raise HTTPException(status_code=409, detail="3D artifact storage verification failed") from exc
     return FileResponse(
         path,
-        media_type=GLB_MEDIA_TYPE,
-        filename=artifact.filename,
+        media_type=media_type,
+        filename=filename,
         content_disposition_type="inline" if grant.inline else "attachment",
         headers={
             "Cache-Control": "private, no-store, max-age=0",
             "X-Content-Type-Options": "nosniff",
-            "X-AIONEX-Checksum-SHA256": artifact.checksum,
+            "X-AIONEX-Checksum-SHA256": checksum,
         },
     )
 
@@ -750,6 +795,39 @@ async def get_three_d_artifact_links(
             expires_seconds=ttl,
             inline=False,
         )
+    exports: list[dict[str, object]] = []
+    for kind, entry in stored_exports(artifact.artifact_metadata).items():
+        if bool(getattr(store, "is_local", False)):
+            export_url = local_artifact_url(
+                settings.PORTAL_PUBLIC_API_ORIGIN,
+                issue_local_artifact_token(
+                    project_id=project_id,
+                    job_id=job.id,
+                    artifact_id=artifact.id,
+                    inline=kind == THUMBNAIL_KEY,
+                    secret=settings.SECRET_KEY,
+                    ttl_seconds=ttl,
+                    variant=kind,
+                ),
+            )
+        else:
+            export_url = store.presigned_get(
+                entry["object_key"],
+                filename=EXPORT_FILENAMES[kind],
+                content_type=EXPORT_MEDIA_TYPES[kind],
+                expires_seconds=ttl,
+                inline=kind == THUMBNAIL_KEY,
+            )
+        exports.append(
+            {
+                "format": kind,
+                "filename": EXPORT_FILENAMES[kind],
+                "media_type": EXPORT_MEDIA_TYPES[kind],
+                "size_bytes": entry["size_bytes"],
+                "sha256": entry["sha256"],
+                "url": export_url,
+            }
+        )
     session.add(
         audit_job(
             job,
@@ -768,6 +846,11 @@ async def get_three_d_artifact_links(
         "sha256": artifact.checksum,
         "view_url": view_url,
         "download_url": download_url,
+        # Only formats really produced, validated and stored for this artifact.
+        "exports": [item for item in exports if item["format"] != THUMBNAIL_KEY],
+        "preview_url": next(
+            (item["url"] for item in exports if item["format"] == THUMBNAIL_KEY), None
+        ),
         "expires_in": ttl,
         "expires_at": (now() + timedelta(seconds=ttl)).isoformat(),
     }
