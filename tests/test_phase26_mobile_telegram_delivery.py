@@ -48,46 +48,37 @@ def test_existing_mobile_release_and_security_contracts_remain_importable() -> N
     assert webhook.verify("0123456789abcdef") is True
 
 
-def test_android_release_source_is_remote_first_and_offline_safe() -> None:
-    main_activity = (
-        ROOT / "mobile/android/app/src/main/java/net/vipe/aionex/MainActivity.java"
-    ).read_text(encoding="utf-8")
-    manifest = (ROOT / "mobile/android/app/src/main/AndroidManifest.xml").read_text(
+def test_native_android_release_is_https_only_and_keeps_keys_out_of_git() -> None:
+    # The Flutter app (app/) replaced the old WebView wrapper in mobile/.
+    manifest = (ROOT / "app/android/app/src/main/AndroidManifest.xml").read_text(
         encoding="utf-8"
     )
-    gradle = (ROOT / "mobile/android/app/build.gradle").read_text(encoding="utf-8")
-    build_script = (ROOT / "scripts/mobile/build_android.sh").read_text(
-        encoding="utf-8"
-    )
-    ignore = (ROOT / "mobile/android/.gitignore").read_text(encoding="utf-8")
+    gradle = (ROOT / "app/android/app/build.gradle.kts").read_text(encoding="utf-8")
+    ignore = (ROOT / "app/.gitignore").read_text(encoding="utf-8")
 
-    assert 'PORTAL_URL = "https://" + PORTAL_HOST + "/ar/"' in main_activity
-    assert 'PORTAL_HOST = "ai.vip-e.net"' in main_activity
-    assert 'OFFLINE_URL = "https://" + ASSET_HOST + "/offline.html"' in main_activity
-    assert "setAllowFileAccess(false)" in main_activity
-    assert "MIXED_CONTENT_NEVER_ALLOW" in main_activity
     assert 'android:usesCleartextTraffic="false"' in manifest
-    assert 'android:host="ai.vip-e.net"' in manifest
-    assert "minSdk 27" in gradle and "targetSdk 36" in gradle
-    assert "AIOS_ANDROID_KEYSTORE_FILE" in build_script
-    assert "/root/.config/aionex/mobile/android-release.jks" in build_script
-    assert "**/build/" in ignore and "generated-web/" in ignore
+    assert 'android:allowBackup="false"' in manifest
+    assert "android:networkSecurityConfig" in manifest
+    assert 'applicationId = "net.vipe.aionex"' in gradle
+    assert "minSdk = 27" in gradle
+    assert "*.jks" in ignore and "*.keystore" in ignore and "key.properties" in ignore
+    assert not list((ROOT / "app/android").rglob("*.jks"))
+    assert not list((ROOT / "app/android").rglob("*.keystore"))
+    assert not (ROOT / "mobile").exists()
 
 
-def test_ios_source_package_is_xcode_ready_without_committed_signing_material() -> None:
-    project = (ROOT / "mobile/ios/project.yml").read_text(encoding="utf-8")
-    portal = (ROOT / "mobile/ios/AIONEXAIOS/PortalView.swift").read_text(
+def test_native_ios_source_has_app_links_without_committed_signing_material() -> None:
+    project = (ROOT / "app/ios/Runner.xcodeproj/project.pbxproj").read_text(
         encoding="utf-8"
     )
-    entitlements = (
-        ROOT / "mobile/ios/AIONEXAIOS/AIONEXAIOS.entitlements"
-    ).read_text(encoding="utf-8")
-    assert "PRODUCT_BUNDLE_IDENTIFIER: net.vipe.aionex" in project
-    assert 'URL(string: "https://ai.vip-e.net/ar/")' in portal
-    assert "WKWebView" in portal
+    entitlements = (ROOT / "app/ios/Runner/Runner.entitlements").read_text(
+        encoding="utf-8"
+    )
+    assert "PRODUCT_BUNDLE_IDENTIFIER = net.vipe.aionex;" in project
     assert "applinks:ai.vip-e.net" in entitlements
-    assert not list((ROOT / "mobile/ios").rglob("*.p12"))
-    assert not list((ROOT / "mobile/ios").rglob("*.mobileprovision"))
+    assert "webcredentials:vip-e.net" in entitlements
+    assert not list((ROOT / "app/ios").rglob("*.p12"))
+    assert not list((ROOT / "app/ios").rglob("*.mobileprovision"))
 
 
 def test_pwa_manifest_service_worker_and_icons_are_delivery_ready() -> None:

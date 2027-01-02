@@ -5,14 +5,13 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 RELEASE=Path(os.getenv('AIOS_MOBILE_RELEASE_DIR','/root/.config/aionex/releases'))
 required={
- 'ios_storekit': ROOT/'mobile/ios/AIONEXAIOS/StoreBilling.swift',
- 'android_play_billing': ROOT/'mobile/android/app/src/main/java/net/vipe/aionex/PlayBillingManager.java',
+ 'native_store_purchases': ROOT/'app/lib/src/features/billing/store_purchases.dart',
  'server_lifecycle': ROOT/'web-dashboard/backend/app/services/mobile_store_billing.py',
  'store_api': ROOT/'web-dashboard/backend/app/api/v1/endpoints/mobile_store_billing.py',
  'migration': ROOT/'web-dashboard/backend/alembic/versions/20260809_0012_mobile_store_billing.py',
 }
 missing=[k for k,p in required.items() if not p.is_file()]
-all_mobile='\n'.join(p.read_text(errors='ignore') for base in [ROOT/'mobile/ios',ROOT/'mobile/android/app/src/main'] for p in base.rglob('*') if p.is_file())
+all_mobile='\n'.join(p.read_text(errors='ignore') for base in [ROOT/'app/lib',ROOT/'app/ios/Runner',ROOT/'app/android/app/src/main'] for p in base.rglob('*') if p.is_file())
 secret_markers=['APP_STORE_PRIVATE_KEY','GOOGLE_PLAY_SERVICE_ACCOUNT_JSON','STRIPE_SECRET_KEY','sk_live_','sk_test_']
 embedded=[x for x in secret_markers if x in all_mobile]
 cred_names=['APP_STORE_BUNDLE_ID','APP_STORE_ISSUER_ID','APP_STORE_KEY_ID','APP_STORE_PRIVATE_KEY','APP_STORE_ROOT_CERTIFICATES_DIR','GOOGLE_PLAY_PACKAGE_NAME','GOOGLE_PLAY_SERVICE_ACCOUNT_JSON','GOOGLE_PLAY_PUBSUB_AUDIENCE','GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT_EMAIL']

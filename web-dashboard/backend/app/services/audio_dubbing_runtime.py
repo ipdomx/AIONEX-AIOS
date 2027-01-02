@@ -642,6 +642,12 @@ async def audio_dubbing_execution_snapshot(
             "speaker_key": item.get("speaker_key"),
             "voice": item.get("voice"),
             "status": item.get("status"),
+            "error_code": item.get("error_code"),
+            "target_duration_ms": item.get("target_duration_ms"),
+            "fit_window_ms": item.get("fit_window_ms"),
+            "provider_audio_duration_seconds": item.get(
+                "provider_audio_duration_seconds"
+            ),
             "replacement_generation": item.get("replacement_generation", 0),
             "execution_id_sha256": (
                 _sha256_text(str(item.get("speech_execution_id")))

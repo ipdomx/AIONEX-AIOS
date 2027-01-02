@@ -60,8 +60,15 @@ from app.services.ai_runtime_service import (
     provider_enabled,
 )
 from app.services.audio_dubbing_pipeline import (
+    DUBBING_REPLACEMENT_MAX_SPEED,
+    DUBBING_REPLACEMENT_MAX_TEXT_CHARS,
+    DUBBING_REPLACEMENT_MIN_SPEED,
+    AudioDubbingPipelineError,
     create_audio_dubbing_pipeline,
+    failed_dubbing_segments,
     load_private_transcript_document,
+    load_private_translation,
+    replace_failed_dubbing_segment,
 )
 from app.services.audio_dubbing_runtime import (
     arm_audio_dubbing_execution,
@@ -294,6 +301,17 @@ class DubbingLiveRequest(LiveScope):
     max_translation_cost_usd: float = Field(gt=0, le=2.0)
     per_segment_speech_cap_usd: float = Field(gt=0, le=0.10)
     approved_max_total_cost_usd: float = Field(gt=0, le=5.0)
+
+
+class DubbingSegmentReplaceRequest(BaseModel):
+    replacement_text: str | None = Field(
+        default=None, min_length=1, max_length=DUBBING_REPLACEMENT_MAX_TEXT_CHARS
+    )
+    speed: float = Field(
+        default=1.0, ge=DUBBING_REPLACEMENT_MIN_SPEED, le=DUBBING_REPLACEMENT_MAX_SPEED
+    )
+    synthetic_voice_disclosure_accepted: Literal[True]
+    approved_additional_cost_usd: float = Field(gt=0, le=0.10)
 
 
 class MusicLiveRequest(LiveScope):
@@ -832,3 +850,83 @@ async def get_live_dubbing(execution_id: str, actor: UserRecord = Depends(requir
         return {"kind": "dubbing", **(await audio_dubbing_execution_snapshot(session, organization_id=actor.organization_id, execution_id=execution_id))}
     except Exception as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+async def _dubbing_row_and_translation(
+    session: AsyncSession,
+    actor: UserRecord,
+    execution_id: str,
+    *,
+    lock: bool,
+) -> tuple[AudioDubbingExecution, Any, dict[str, str]]:
+    query = select(AudioDubbingExecution).where(
+        AudioDubbingExecution.id == execution_id,
+        AudioDubbingExecution.organization_id == actor.organization_id,
+    )
+    row = await session.scalar(query.with_for_update() if lock else query)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Dubbing execution not found")
+    if (
+        not row.translation_storage_key
+        or not row.translation_checksum
+        or row.translation_size_bytes is None
+    ):
+        raise HTTPException(status_code=409, detail="Dubbing translation is not available")
+    try:
+        document, translations = load_private_translation(
+            store=media_object_store(),
+            storage_key=str(row.translation_storage_key),
+            checksum=str(row.translation_checksum),
+            size_bytes=int(row.translation_size_bytes),
+            max_bytes=int(settings.AUDIO_DUBBING_MAX_TRANSCRIPT_BYTES),
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=409, detail="Private translation could not be verified") from exc
+    return row, document, translations
+
+
+@router.get("/dubbing/{execution_id}/failed-segments")
+async def get_live_dubbing_failed_segments(execution_id: str, actor: UserRecord = Depends(require_non_free_user), session: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    """Failed segments of one dubbing execution, with their line so it can be shortened."""
+    row, _document, translations = await _dubbing_row_and_translation(session, actor, execution_id, lock=False)
+    segments = failed_dubbing_segments(row, translations)
+    await _audit(session, actor, "studio.live_media.dubbing.failed_segments_viewed", "audio_dubbing_execution", row.id, {"failed_segment_count": len(segments)})
+    await session.commit()
+    return {
+        "kind": "dubbing",
+        "execution_id": row.id,
+        "status": row.status,
+        "replaceable": row.status == "speech_failed",
+        "speed_range": [DUBBING_REPLACEMENT_MIN_SPEED, DUBBING_REPLACEMENT_MAX_SPEED],
+        "max_text_chars": DUBBING_REPLACEMENT_MAX_TEXT_CHARS,
+        "segments": segments,
+        "credential_returned": False,
+    }
+
+
+@router.post("/dubbing/{execution_id}/segments/{segment_id}/replace", status_code=202)
+async def replace_live_dubbing_segment(execution_id: str, segment_id: str, data: DubbingSegmentReplaceRequest, actor: UserRecord = Depends(require_non_free_user), session: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    """Regenerate one failed segment with a shorter line and/or a slightly faster pace."""
+    row, document, translations = await _dubbing_row_and_translation(session, actor, execution_id, lock=True)
+    try:
+        entry = await replace_failed_dubbing_segment(
+            session,
+            execution_id=row.id,
+            organization_id=actor.organization_id,
+            segment_id=segment_id,
+            document=document,
+            translations=translations,
+            replacement_text=data.replacement_text,
+            speed=data.speed,
+            approved_additional_cost_usd=data.approved_additional_cost_usd,
+            requested_by_id=actor.id,
+        )
+        await _audit(session, actor, "studio.live_media.dubbing.segment_replaced", "audio_dubbing_execution", row.id, {"segment_id": segment_id, "replacement_generation": entry.get("replacement_generation"), "text_source": entry.get("text_source"), "speed": entry.get("speed"), "approved_additional_cost_usd": data.approved_additional_cost_usd, "synthetic_voice_disclosure_accepted": True})
+        await session.commit()
+    except AudioDubbingPipelineError as exc:
+        await session.rollback()
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except Exception:
+        await session.rollback()
+        raise
+    return {"kind": "dubbing", **(await audio_dubbing_execution_snapshot(session, organization_id=actor.organization_id, execution_id=row.id))}
